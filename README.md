@@ -12,7 +12,7 @@ samplers as precompiled WebAssembly behind a typed, ESM-only JavaScript API.
 - Native uniform, blue-noise, and jittered-grid polygon sampling
 - Synchronous API and a UI-safe module-worker API
 - No runtime dependencies, `SharedArrayBuffer`, COOP, or COEP requirement
-- About 246 KB of WebAssembly (99 KB gzip) in the current release build
+- About 338 KB of WebAssembly (128 KB gzip) in the current release build
 
 [Try the interactive demo](https://morishuz.github.io/delaunay32-wasm/).
 
@@ -107,7 +107,9 @@ console.log(result.pipelineReport);
 Sampling modes are `"uniform"`, `"blue-noise"`, and `"jittered-grid"`.
 Seeds are reproducible within a native library release. With the upgrade to
 Delaunay32 0.7.0, sparse multi-domain sample sequences can differ from earlier
-releases even when the seed and inputs are unchanged.
+releases even when the seed and inputs are unchanged. Sampling does not
+validate polygons; an invalid domain is still sampled, then skipped and
+reported by the triangulation step unless `strictPolygons` is set.
 The pipeline report separates native sampling, quantization, and triangulation
 time. Worker round-trip and drawing time remain application-level measurements.
 
@@ -165,8 +167,33 @@ const result = await delaunay.triangulate({
 ```
 
 Constraints may share endpoints but cannot cross away from an existing point.
-Polygon validity follows the native library: rings must be simple, holes must
-be strictly inside their outer ring, and outer domains must be disjoint.
+Polygon validity follows the native library. Rings must not cross themselves,
+and a point listed several times in a row counts once. Rings of one polygon may
+touch at single points as long as the interior stays connected. Separate
+polygons may share corners or walls, or sit inside each other's holes; only
+overlapping interiors are rejected.
+
+Invalid polygons do not fail the call. They are skipped, their points are left
+out of the mesh and hull unless another polygon lists them, and each one is
+reported in `result.polygonErrors`:
+
+```ts
+const result = delaunay.triangulate({ points, polygons });
+for (const error of result.polygonErrors) {
+  console.warn(error.kind, error.at, error.location, error.message);
+  // "self-intersection" { polygon: 1, ring: 0, vertex: 0 } { x: 25, y: 5 }
+  // "polygon 1, ring 0, vertex 0: ring crosses or touches itself at (25, 5), ..."
+}
+```
+
+`at` and `other` name the polygon, ring (0 is the outer ring, `holes[h]` is
+ring `h + 1`), and vertex position involved. `location` is in the integer
+triangulation grid; for float input, map it back with
+`origin + coordinate / scale` from `quantizationReport`.
+
+Pass `strictPolygons: true` to `triangulate()` or `sampleAndTriangulate()` to
+reject the whole call instead. The thrown `Delaunay32Error` has code
+`invalid-input` and lists every invalid polygon in `error.polygonErrors`.
 
 ## Quantization
 
@@ -202,6 +229,7 @@ Triangle detail is the default:
 | --- | --- | --- |
 | `triangles` | `Uint32Array` | Three original input indices per counterclockwise face |
 | `report` | object | Predicate width, thread count, and point counts |
+| `polygonErrors` | array | One entry per skipped invalid polygon; empty when all are valid |
 | `quantizationReport` | object, float or sampled input | Mapping, error, and collision statistics |
 
 Sampled results also contain the quantized `points` and a `pipelineReport` with
@@ -260,7 +288,7 @@ from a CDN, copy or proxy the worker entry through the application origin.
 
 ## Browser and memory support
 
-Version 0.1 targets current Chrome, Firefox, and Safari with ES modules,
+This package targets current Chrome, Firefox, and Safari with ES modules,
 WebAssembly, and module workers. Node.js is not an official runtime target.
 
 The module uses growable WASM32 memory with a 2 GiB maximum. Input, topology,
@@ -326,4 +354,4 @@ public contract.
 
 ## License
 
-MIT. The package wraps Delaunay32 v0.7.0; see [THIRD_PARTY.md](THIRD_PARTY.md).
+MIT. The package wraps Delaunay32 v0.9.0; see [THIRD_PARTY.md](THIRD_PARTY.md).

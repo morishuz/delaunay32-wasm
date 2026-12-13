@@ -53,9 +53,17 @@ struct PipelineReport {
     double triangulation_milliseconds = 0.0;
 };
 
+// Each polygon error is exported as ten uint32 values: kind, at.polygon,
+// at.ring, at.vertex, other.polygon, other.ring, other.vertex, has_location,
+// and the location x/y bit patterns of the signed integer coordinates.
+constexpr std::size_t kPolygonErrorRecordSize = 10;
+
 struct Context {
     delaunay32::Triangulator triangulator;
     delaunay32::TriangulationResult result;
+    std::vector<delaunay32::PolygonError> polygon_errors;
+    std::vector<std::uint32_t> polygon_error_records;
+    std::string polygon_error_message;
     delaunay32::QuantizationResult quantization;
     std::vector<std::int32_t> halfedges;
     ErrorCode error_code = ErrorCode::None;
@@ -89,6 +97,38 @@ struct Context {
     void clear_result() {
         result = {};
         halfedges.clear();
+        clear_polygon_errors();
+    }
+
+    void clear_polygon_errors() noexcept {
+        polygon_errors.clear();
+        polygon_error_records.clear();
+        polygon_error_message.clear();
+    }
+
+    void store_polygon_errors(std::vector<delaunay32::PolygonError> errors) {
+        clear_polygon_errors();
+        polygon_error_records.reserve(errors.size() * kPolygonErrorRecordSize);
+        for (const delaunay32::PolygonError& error : errors) {
+            const bool has_location = error.location.has_value();
+            const delaunay32::Point location =
+                has_location ? *error.location : delaunay32::Point{0, 0};
+            polygon_error_records.insert(
+                polygon_error_records.end(),
+                {
+                    static_cast<std::uint32_t>(error.kind),
+                    error.at.polygon,
+                    error.at.ring,
+                    error.at.vertex,
+                    error.other.polygon,
+                    error.other.ring,
+                    error.other.vertex,
+                    has_location ? 1u : 0u,
+                    static_cast<std::uint32_t>(location.x),
+                    static_cast<std::uint32_t>(location.y),
+                });
+        }
+        polygon_errors = std::move(errors);
     }
 
     void clear_pipeline_report() {
@@ -118,6 +158,13 @@ std::uint32_t guarded(Context* context, Operation&& operation) noexcept {
     try {
         operation();
         return static_cast<std::uint32_t>(ErrorCode::None);
+    } catch (const delaunay32::PolygonValidationError& error) {
+        context->set_error(ErrorCode::InvalidInput, error.what());
+        try {
+            context->store_polygon_errors(error.errors);
+        } catch (...) {
+            context->clear_polygon_errors();
+        }
     } catch (const std::invalid_argument& error) {
         context->set_error(ErrorCode::InvalidInput, error.what());
     } catch (const std::logic_error& error) {
@@ -295,9 +342,13 @@ std::vector<delaunay32::PolygonDomain> copy_polygons(
     return polygons;
 }
 
-void triangulate_context(Context& context, std::uint32_t result_detail) {
+void triangulate_context(
+    Context& context,
+    std::uint32_t result_detail,
+    std::uint32_t strict_polygons) {
     delaunay32::TriangulationOptions options;
     options.thread_count = 1;
+    options.strict_polygons = strict_polygons != 0;
     switch (result_detail) {
         case 0:
             options.result_detail = delaunay32::ResultDetail::Triangles;
@@ -320,6 +371,8 @@ void triangulate_context(Context& context, std::uint32_t result_detail) {
         }
         context.halfedges.push_back(static_cast<std::int32_t>(halfedge));
     }
+    context.store_polygon_errors(std::move(context.result.polygon_errors));
+    context.result.polygon_errors.clear();
 }
 
 template <typename Clock>
@@ -374,7 +427,8 @@ std::uint32_t sample_and_triangulate(
     std::uint32_t domain_count,
     const SamplingArguments& sampling,
     const QuantizationArguments& quantization,
-    std::uint32_t result_detail) noexcept {
+    std::uint32_t result_detail,
+    std::uint32_t strict_polygons) noexcept {
     return guarded(context, [&] {
         using Clock = std::chrono::steady_clock;
         context->clear_result();
@@ -417,7 +471,7 @@ std::uint32_t sample_and_triangulate(
         context->triangulator.set_points(context->quantization.points);
         context->triangulator.set_constraints({});
         context->triangulator.set_polygons(std::move(polygons));
-        triangulate_context(*context, result_detail);
+        triangulate_context(*context, result_detail, strict_polygons);
         const auto triangulation_end = Clock::now();
 
         context->pipeline_report.boundary_points = boundary_point_count;
@@ -584,7 +638,8 @@ std::uint32_t d32_sample_triangulate_f32(
     double scale,
     double maximum_error,
     std::uint32_t collision_policy,
-    std::uint32_t result_detail) noexcept {
+    std::uint32_t result_detail,
+    std::uint32_t strict_polygons) noexcept {
     return sample_and_triangulate(
         context_from_handle(handle),
         coordinates,
@@ -610,7 +665,8 @@ std::uint32_t d32_sample_triangulate_f32(
             scale,
             maximum_error,
             collision_policy},
-        result_detail);
+        result_detail,
+        strict_polygons);
 }
 
 std::uint32_t d32_sample_triangulate_f64(
@@ -636,7 +692,8 @@ std::uint32_t d32_sample_triangulate_f64(
     double scale,
     double maximum_error,
     std::uint32_t collision_policy,
-    std::uint32_t result_detail) noexcept {
+    std::uint32_t result_detail,
+    std::uint32_t strict_polygons) noexcept {
     return sample_and_triangulate(
         context_from_handle(handle),
         coordinates,
@@ -662,16 +719,18 @@ std::uint32_t d32_sample_triangulate_f64(
             scale,
             maximum_error,
             collision_policy},
-        result_detail);
+        result_detail,
+        strict_polygons);
 }
 
 std::uint32_t d32_triangulate(
     std::uintptr_t handle,
-    std::uint32_t result_detail) noexcept {
+    std::uint32_t result_detail,
+    std::uint32_t strict_polygons) noexcept {
     Context* context = context_from_handle(handle);
     return guarded(context, [&] {
         context->clear_pipeline_report();
-        triangulate_context(*context, result_detail);
+        triangulate_context(*context, result_detail, strict_polygons);
     });
 }
 
@@ -789,6 +848,38 @@ std::uint32_t d32_representatives_size(std::uintptr_t handle) noexcept {
     return context == nullptr
         ? 0
         : static_cast<std::uint32_t>(context->result.representatives.size());
+}
+
+std::uintptr_t d32_polygon_errors_data(std::uintptr_t handle) noexcept {
+    const Context* context = context_from_handle(handle);
+    return context == nullptr
+        ? 0
+        : pointer_value(context->polygon_error_records.data());
+}
+
+std::uint32_t d32_polygon_errors_size(std::uintptr_t handle) noexcept {
+    const Context* context = context_from_handle(handle);
+    return context == nullptr
+        ? 0
+        : static_cast<std::uint32_t>(context->polygon_error_records.size());
+}
+
+// Formats one polygon error with the native to_string(). The returned string
+// stays valid until the next call on this handle.
+std::uintptr_t d32_polygon_error_message(
+    std::uintptr_t handle,
+    std::uint32_t index) noexcept {
+    Context* context = context_from_handle(handle);
+    if (context == nullptr || index >= context->polygon_errors.size()) {
+        return 0;
+    }
+    try {
+        context->polygon_error_message =
+            delaunay32::to_string(context->polygon_errors[index]);
+    } catch (...) {
+        context->polygon_error_message.clear();
+    }
+    return pointer_value(context->polygon_error_message.c_str());
 }
 
 std::uintptr_t d32_quantized_points_data(std::uintptr_t handle) noexcept {

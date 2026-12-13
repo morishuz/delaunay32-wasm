@@ -275,9 +275,6 @@ function validateRing(ring: Uint32Array, label: string): void {
   if (!(ring instanceof Uint32Array)) {
     invalid(`${label} must be a Uint32Array.`);
   }
-  if (ring.length < 3) {
-    invalid(`${label} must contain at least three indices.`);
-  }
 }
 
 function invalid(message: string): never {

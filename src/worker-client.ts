@@ -225,8 +225,13 @@ export class Delaunay32Worker {
     if (message.ok) {
       pending.resolve(message.result);
     } else {
+      const { code, message: text, polygonErrors } = message.error;
       pending.reject(
-        new Delaunay32Error(message.error.code, message.error.message),
+        new Delaunay32Error(
+          code,
+          text,
+          polygonErrors === undefined ? undefined : { polygonErrors },
+        ),
       );
     }
   }

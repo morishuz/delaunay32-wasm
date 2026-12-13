@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(delaunay32_wasm VERSION 0.2.0 LANGUAGES CXX)
+project(delaunay32_wasm VERSION 0.3.0 LANGUAGES CXX)
 
 if(NOT EMSCRIPTEN)
     message(FATAL_ERROR "delaunay32-wasm must be configured through emcmake")
@@ -14,7 +14,7 @@ include(FetchContent)
 FetchContent_Declare(
     delaunay32
     GIT_REPOSITORY https://github.com/morishuz/delaunay32.git
-    GIT_TAG d5c10aaa96169ccfd9089df2299d45f29c085a46
+    GIT_TAG 96f2f67626b0d973a27e35805a607063a35af540
 )
 FetchContent_MakeAvailable(delaunay32)
 
@@ -54,6 +54,9 @@ set(DELAUNAY32_EXPORT_NAMES
     _d32_hull_size
     _d32_representatives_data
     _d32_representatives_size
+    _d32_polygon_errors_data
+    _d32_polygon_errors_size
+    _d32_polygon_error_message
     _d32_quantized_points_data
     _d32_quantized_points_size
     _d32_report_predicate_width

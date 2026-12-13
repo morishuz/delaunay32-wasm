@@ -79,8 +79,9 @@ test("playground merges rings into two meshes", async ({ page, browserName }) =>
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#save-svg").click();
   const svg = await readFile((await (await downloadPromise).path()) as string, "utf8");
-  // White triangles with two edge colours: outside and inside the rings.
-  expect(svg).toContain('fill="#ffffff" stroke="#5a9bb3"');
-  expect(svg).toContain('fill="#ffffff" stroke="#e8644f"');
+  // The coloured mesh outside the rings, and white triangles with black
+  // edges inside them.
+  expect(svg).toContain('fill="#ffefc4"');
+  expect(svg).toContain('fill="#ffffff" stroke="#171a19"');
   expect(errors).toEqual([]);
 });

@@ -9,17 +9,12 @@ export const DEMO_STYLE = {
 } as const;
 
 /**
- * The playground draws outlines only: white triangles with coloured edges,
- * cool outside the rings and warm inside.
+ * Inside the playground's rings the mesh is drawn as lines only: white
+ * triangles with black edges, against the coloured mesh outside.
  */
-export const PLAYGROUND_OUTSIDE_STYLE = {
-  trianglePalette: ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"],
-  triangleEdge: "#5a9bb3",
-} as const;
-
 export const PLAYGROUND_INSIDE_STYLE = {
   trianglePalette: ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"],
-  triangleEdge: "#e8644f",
+  triangleEdge: "#171a19",
 } as const;
 
 export interface MeshPalette {

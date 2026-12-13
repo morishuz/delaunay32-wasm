@@ -12,7 +12,6 @@ import { SceneRenderer, type OutlineLayer } from "./view/renderer.js";
 import {
   DEMO_STYLE,
   PLAYGROUND_INSIDE_STYLE,
-  PLAYGROUND_OUTSIDE_STYLE,
   type MeshLayer,
   type MeshPalette,
   type RenderOptions,
@@ -318,7 +317,7 @@ export function startDemo(worker: Delaunay32Worker): void {
         {
           scene: scenes.outside,
           pointCount: scenes.outsidePoints,
-          palette: PLAYGROUND_OUTSIDE_STYLE,
+          palette: DEMO_STYLE,
         },
         {
           scene: scenes.inside,

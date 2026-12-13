@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Upgrade the pinned Delaunay32 core from 0.9.0 to 0.9.2 (`d94a249`). Polygon sampling now indexes the boundary edges, so sampling in `sampleAndTriangulate()` no longer slows down with long outlines. Sampled points are identical for every seed.
-- Add a Playground shape to the demo: draggable rings merge wherever they overlap. Triangles are drawn as outlines only, in blue outside the rings and coral inside them. Click empty space to add a ring, scroll over a ring to resize it, and double-click a ring to remove it. The stats card adds a "merging shapes" line for the JavaScript polygon union (polygon-clipping, a demo-only development dependency).
+- Add a Playground shape to the demo: draggable rings merge wherever they overlap. Outside the rings the mesh keeps its coloured fill; inside them it is drawn as black lines on white. Click empty space to add a ring, scroll over a ring to resize it, and double-click a ring to remove it. The stats card adds a "merging shapes" line for the JavaScript polygon union (polygon-clipping, a demo-only development dependency).
 
 ## Unreleased
 

@@ -1,6 +1,6 @@
 {
   "name": "delaunay32",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Fast, exact 2D Delaunay triangulation for browsers, powered by WebAssembly",
   "type": "module",
   "license": "MIT",

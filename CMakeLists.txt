@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(delaunay32_wasm VERSION 0.3.0 LANGUAGES CXX)
+project(delaunay32_wasm VERSION 0.4.0 LANGUAGES CXX)
 
 if(NOT EMSCRIPTEN)
     message(FATAL_ERROR "delaunay32-wasm must be configured through emcmake")

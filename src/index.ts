@@ -6,7 +6,7 @@ import type {
 } from "./types.js";
 import { Delaunay32Worker } from "./worker-client.js";
 
-export const version = "0.3.0";
+export const version = "0.4.0";
 export const coreVersion = "0.9.2";
 
 export async function createDelaunay32(

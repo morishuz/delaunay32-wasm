@@ -4,7 +4,7 @@ Fast, exact 2D Delaunay triangulation in modern browsers. This package provides
 the C++17 [Delaunay32](https://github.com/morishuz/delaunay32) core and point
 samplers as precompiled WebAssembly behind a typed, ESM-only JavaScript API.
 
-[![Delaunay32 WebAssembly demo showing a triangulated Delaunay32 logo](images/web_indexhtml_screenshot.png)](https://morishuz.github.io/delaunay32-wasm/)
+[![Delaunay32 WebAssembly demo: a full-window triangulation with the Delaunay32 logo cut out as holes](images/web_indexhtml_screenshot.png)](https://morishuz.github.io/delaunay32-wasm/)
 
 - Exact predicates for every accepted signed 32-bit integer input
 - `Int32Array`, `Float32Array`, and `Float64Array` coordinates
@@ -337,7 +337,7 @@ The build downloads the Delaunay32 C++ source at its pinned commit through
 CMake FetchContent.
 
 The repository root also contains a self-contained [index.html](index.html)
-version of the interactive logo example. It embeds the worker, WebAssembly
+version of the interactive demo. It embeds the worker, WebAssembly
 module, styles, and application code, so it opens directly from a local file
 without installing dependencies or starting a server. The readable Vite source
 in [`examples/vite`](examples/vite) remains the integration example. After

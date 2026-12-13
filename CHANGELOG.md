@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Redesign the demo: the mesh now fills the whole window with the Delaunay32 logo cut out as holes, and the letter counters meshed as separate island polygons. Drag anywhere to move the logo; every move re-samples and re-triangulates. A stats card shows the triangle count, triangulation time, round-trip time, and throughput. Boundary edges are subdivided to match the sample spacing, and Save SVG exports the full view.
+
 ## 0.3.0 - 2026-12-13
 
 - Upgrade the pinned Delaunay32 core from 0.7.0 to 0.9.0 (`96f2f67`).

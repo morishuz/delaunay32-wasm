@@ -1,8 +1,18 @@
-import { DEMO_STYLE, type RenderOptions } from "./rendering.js";
-import type { Scene } from "./scene.js";
+import {
+  DEMO_STYLE,
+  type MeshLayer,
+  type RenderOptions,
+  type ViewBounds,
+} from "./rendering.js";
 import { WebGLMeshRenderer } from "./webgl-mesh.js";
 
-/** Combines fast WebGL mesh drawing with a crisp 2D logo outline. */
+/** Rings to outline, indexing into one layer's points. */
+export interface OutlineLayer {
+  points: Int32Array;
+  rings: readonly Uint32Array[];
+}
+
+/** Combines fast WebGL mesh drawing with crisp 2D shape outlines. */
 export class SceneRenderer {
   readonly #meshCanvas: HTMLCanvasElement;
   readonly #outlineCanvas: HTMLCanvasElement;
@@ -20,26 +30,19 @@ export class SceneRenderer {
   }
 
   draw(
-    scene: Scene,
-    points: Int32Array,
-    triangles: Uint32Array,
+    bounds: ViewBounds,
+    layers: readonly MeshLayer[],
+    outlines: readonly OutlineLayer[],
     options: RenderOptions,
   ): void {
     const pixelRatio = resizeCanvases(this.#meshCanvas, this.#outlineCanvas);
-    this.#mesh.draw(
-      points,
-      triangles,
-      options,
-      pixelRatio,
-      scene.bounds,
-      scene.boundaryPointCount,
-    );
-    this.#drawLogoOutline(scene, points, options.polygonOutline, pixelRatio);
+    this.#mesh.draw(layers, options, pixelRatio, bounds);
+    this.#drawOutlines(bounds, outlines, options.polygonOutline, pixelRatio);
   }
 
-  #drawLogoOutline(
-    scene: Scene,
-    points: Int32Array,
+  #drawOutlines(
+    bounds: ViewBounds,
+    outlines: readonly OutlineLayer[],
     visible: boolean,
     pixelRatio: number,
   ): void {
@@ -50,7 +53,6 @@ export class SceneRenderer {
     context.clearRect(0, 0, width, height);
     if (!visible) return;
 
-    const { bounds } = scene;
     const viewWidth = bounds.maxX - bounds.minX;
     const viewHeight = bounds.maxY - bounds.minY;
     context.strokeStyle = DEMO_STYLE.polygonOutline;
@@ -59,17 +61,19 @@ export class SceneRenderer {
     context.lineCap = "round";
 
     context.beginPath();
-    for (const ring of scene.logoRings) {
-      for (let offset = 0; offset < ring.length; offset += 1) {
-        const index = ring[offset] as number;
-        const x = (((points[index * 2] as number) - bounds.minX) / viewWidth) * width;
-        const y =
-          height -
-          (((points[index * 2 + 1] as number) - bounds.minY) / viewHeight) * height;
-        if (offset === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
+    for (const { points, rings } of outlines) {
+      for (const ring of rings) {
+        for (let offset = 0; offset < ring.length; offset += 1) {
+          const index = ring[offset] as number;
+          const x = (((points[index * 2] as number) - bounds.minX) / viewWidth) * width;
+          const y =
+            height -
+            (((points[index * 2 + 1] as number) - bounds.minY) / viewHeight) * height;
+          if (offset === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        }
+        context.closePath();
       }
-      context.closePath();
     }
     context.stroke();
   }

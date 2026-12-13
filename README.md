@@ -354,4 +354,4 @@ public contract.
 
 ## License
 
-MIT. The package wraps Delaunay32 v0.9.0; see [THIRD_PARTY.md](THIRD_PARTY.md).
+MIT. The package wraps Delaunay32 v0.9.2; see [THIRD_PARTY.md](THIRD_PARTY.md).

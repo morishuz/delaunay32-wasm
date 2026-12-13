@@ -34,6 +34,9 @@ input { font: inherit; }
 
 .stage.draggable { cursor: grab; touch-action: none; }
 .stage.draggable.dragging { cursor: grabbing; }
+.stage.playground { cursor: copy; touch-action: none; }
+.stage.playground.over-shape { cursor: grab; }
+.stage.playground.dragging { cursor: grabbing; }
 
 .stage canvas {
   position: absolute;
@@ -114,7 +117,9 @@ input { font: inherit; }
 
 .part-triangulation { background: #58d5d5; }
 .part-sampling { background: #4d466e; }
+.part-merge { background: #f27b6a; }
 .part-other { background: #c9cdc7; }
+.breakdown > div[hidden] { display: none; }
 
 .time-bar {
   display: flex;

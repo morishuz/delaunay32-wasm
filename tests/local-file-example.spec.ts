@@ -60,3 +60,28 @@ test("logo demo reaches 100,000 sampled points", async ({ page, browserName }) =
 function triangleCount(label: string | null): number {
   return Number((label ?? "0").replace(/[^\d]/g, ""));
 }
+
+test("playground merges rings into two meshes", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "The playground smoke test only needs one engine.");
+
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(pathToFileURL(path.resolve("index.html")).href);
+  await expect(page.locator("#save-svg")).toBeEnabled();
+  await expect(page.locator("#merge-row")).toBeHidden();
+
+  await page.locator('input[name="shape"][value="playground"]').check();
+  await expect(page.locator("#merge-row")).toBeVisible();
+  await expect.poll(async () => page.locator("#merge").textContent()).not.toBe("—");
+  await expect(page.locator("#save-svg")).toBeEnabled();
+  await expect(page.locator("#hint")).not.toContainText("skipped");
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#save-svg").click();
+  const svg = await readFile((await (await downloadPromise).path()) as string, "utf8");
+  // The coloured mesh outside the rings, and white triangles with black
+  // edges inside them.
+  expect(svg).toContain('fill="#ffefc4"');
+  expect(svg).toContain('fill="#ffffff" stroke="#171a19"');
+  expect(errors).toEqual([]);
+});

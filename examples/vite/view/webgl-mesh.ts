@@ -1,5 +1,6 @@
 import {
   DEMO_STYLE,
+  type MeshLayer,
   type RenderOptions,
   type ViewBounds,
 } from "./rendering.js";
@@ -65,13 +66,8 @@ flat in uint v_color_index;
 in vec3 v_barycentric;
 out vec4 out_color;
 
-vec3 palette(uint index) {
-  if (index == 0u) return ${glslColor(DEMO_STYLE.trianglePalette[0])};
-  if (index == 1u) return ${glslColor(DEMO_STYLE.trianglePalette[1])};
-  if (index == 2u) return ${glslColor(DEMO_STYLE.trianglePalette[2])};
-  if (index == 3u) return ${glslColor(DEMO_STYLE.trianglePalette[3])};
-  return ${glslColor(DEMO_STYLE.trianglePalette[4])};
-}
+uniform vec3 u_palette[5];
+uniform vec3 u_edge_color;
 
 void main() {
   float edge_distance = min(v_barycentric.x, min(v_barycentric.y, v_barycentric.z));
@@ -79,8 +75,8 @@ void main() {
   float edge_alpha = 1.0 - smoothstep(0.0, antialias, edge_distance);
   if (!u_fill && (!u_edges || edge_alpha <= 0.0)) discard;
 
-  vec3 fill_color = palette(v_color_index);
-  vec3 edge_color = ${glslColor(DEMO_STYLE.triangleEdge)};
+  vec3 fill_color = u_palette[v_color_index];
+  vec3 edge_color = u_edge_color;
   vec3 color = u_edges ? mix(fill_color, edge_color, edge_alpha) : fill_color;
   float alpha = u_fill ? 1.0 : edge_alpha;
   out_color = vec4(color, alpha);
@@ -167,19 +163,25 @@ export class WebGLMeshRenderer {
     gl.clearColor(0, 0, 0, 0);
   }
 
+  /** Clears the canvas and draws each layer on top of the previous ones. */
   draw(
-    points: Int32Array,
-    triangles: Uint32Array,
+    layers: readonly MeshLayer[],
     options: RenderOptions,
     pixelRatio: number,
     bounds: ViewBounds,
-    boundaryPointCount: number,
   ): void {
     this.#bounds = bounds;
-    this.#boundaryPointCount = boundaryPointCount;
     const gl = this.#gl;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    for (const layer of layers) this.#drawLayer(layer, options, pixelRatio);
+  }
+
+  #drawLayer(layer: MeshLayer, options: RenderOptions, pixelRatio: number): void {
+    const { points, triangles } = layer;
+    this.#boundaryPointCount = layer.boundaryPointCount;
+    const gl = this.#gl;
+    if (points.length === 0) return;
 
     const pointUpload = this.#uploadPoints(points);
     if ((options.fill || options.triangleEdges) && triangles.length > 0) {
@@ -202,6 +204,14 @@ export class WebGLMeshRenderer {
       gl.uniform1i(
         this.#uniform(this.#triangleProgram, "u_edges"),
         options.triangleEdges ? 1 : 0,
+      );
+      gl.uniform3fv(
+        this.#uniform(this.#triangleProgram, "u_palette"),
+        layer.palette.trianglePalette.flatMap(rgb),
+      );
+      gl.uniform3fv(
+        this.#uniform(this.#triangleProgram, "u_edge_color"),
+        rgb(layer.palette.triangleEdge),
       );
       gl.drawArrays(gl.TRIANGLES, 0, triangles.length);
     }
@@ -232,7 +242,6 @@ export class WebGLMeshRenderer {
         gl.drawArrays(gl.POINTS, 0, this.#boundaryPointCount);
       }
     }
-
   }
 
   #setViewUniforms(program: WebGLProgram): void {
@@ -372,10 +381,12 @@ interface TextureStorage {
   height: number;
 }
 
-function glslColor(hex: `#${string}`): string {
-  const red = Number.parseInt(hex.slice(1, 3), 16) / 255;
-  const green = Number.parseInt(hex.slice(3, 5), 16) / 255;
-  const blue = Number.parseInt(hex.slice(5, 7), 16) / 255;
+function rgb(hex: string): number[] {
+  return [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255);
+}
+
+function glslColor(hex: string): string {
+  const [red, green, blue] = rgb(hex) as [number, number, number];
   return `vec3(${red.toFixed(3)}, ${green.toFixed(3)}, ${blue.toFixed(3)})`;
 }
 

@@ -1,6 +1,7 @@
 import type { Delaunay32ErrorCode } from "./errors.js";
 import type {
   FloatingPointArray,
+  PolygonError,
   QuantizationOptions,
   QuantizationResult,
   SampledTriangulationInput,
@@ -69,6 +70,13 @@ export type WorkerResult =
   | QuantizationResult
   | SampledTriangulationResult;
 
+export interface WorkerErrorPayload {
+  code: Delaunay32ErrorCode;
+  message: string;
+  stack?: string;
+  polygonErrors?: PolygonError[];
+}
+
 export interface WorkerSuccessMessage {
   kind: "response";
   id: number;
@@ -80,20 +88,12 @@ export interface WorkerFailureMessage {
   kind: "response";
   id: number;
   ok: false;
-  error: {
-    code: Delaunay32ErrorCode;
-    message: string;
-    stack?: string;
-  };
+  error: WorkerErrorPayload;
 }
 
 export interface WorkerInitFailureMessage {
   kind: "init-error";
-  error: {
-    code: Delaunay32ErrorCode;
-    message: string;
-    stack?: string;
-  };
+  error: WorkerErrorPayload;
 }
 
 export type WorkerOutboundMessage =

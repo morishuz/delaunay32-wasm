@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 - 2026-12-13
+
+- Upgrade the pinned Delaunay32 core from 0.7.0 to 0.9.0 (`96f2f67`).
+- Invalid polygons no longer make `triangulate()` or `sampleAndTriangulate()` throw. They are skipped and reported in the new `polygonErrors` result field, with the error kind, the polygon, ring, and vertex involved, the conflicting vertex, a grid location, and the native description.
+- Add the `strictPolygons` input option, which restores throwing. The `invalid-input` error carries every invalid polygon in `Delaunay32Error.polygonErrors`, in both the sync and worker APIs.
+- Accept polygons that share corners or walls, lie in each other's holes, have rings touching at a vertex, or list a point several times in a row. Rings with fewer than three indices are now reported by the native validator instead of rejected in JavaScript.
+- Include the upstream near n log n validation of rings with many long overlapping edges.
+- Export the `PolygonError`, `PolygonErrorKind`, `PolygonVertex`, and `Delaunay32ErrorOptions` types. Fix the exported `version` and `coreVersion` constants, which still reported 0.1.0 and 0.6.2.
+- The WebAssembly module grows from about 246 KB to 338 KB (128 KB gzip), mostly from the new polygon validator.
+- Rebuild WebAssembly and regenerate the bundled demo.
+
 ## 0.2.0 - 2026-09-14
 
 - Upgrade the pinned Delaunay32 core from 0.6.2 to 0.7.0 (`d5c10aa`).

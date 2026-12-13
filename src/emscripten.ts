@@ -75,6 +75,7 @@ export interface EmscriptenModule {
     maximumError: number,
     collisionPolicy: number,
     detail: number,
+    strictPolygons: number,
   ): number;
   _d32_sample_triangulate_f64(
     handle: number,
@@ -100,8 +101,13 @@ export interface EmscriptenModule {
     maximumError: number,
     collisionPolicy: number,
     detail: number,
+    strictPolygons: number,
   ): number;
-  _d32_triangulate(handle: number, detail: number): number;
+  _d32_triangulate(
+    handle: number,
+    detail: number,
+    strictPolygons: number,
+  ): number;
   _d32_quantize_f32(
     handle: number,
     data: number,
@@ -137,6 +143,9 @@ export interface EmscriptenModule {
   _d32_hull_size(handle: number): number;
   _d32_representatives_data(handle: number): number;
   _d32_representatives_size(handle: number): number;
+  _d32_polygon_errors_data(handle: number): number;
+  _d32_polygon_errors_size(handle: number): number;
+  _d32_polygon_error_message(handle: number, index: number): number;
   _d32_quantized_points_data(handle: number): number;
   _d32_quantized_points_size(handle: number): number;
   _d32_report_predicate_width(handle: number): number;

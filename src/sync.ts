@@ -9,6 +9,8 @@ import {
 import type {
   FloatingPointArray,
   FullTriangulationResult,
+  PolygonError,
+  PolygonErrorKind,
   QuantizationOptions,
   QuantizationReport,
   QuantizationResult,
@@ -30,6 +32,22 @@ import {
   validateQuantizationPoints,
   validateTriangulationPoints,
 } from "./validation.js";
+
+const POLYGON_ERROR_RECORD_SIZE = 10;
+// Indexed by the native PolygonErrorKind enumerator value.
+const POLYGON_ERROR_KINDS: readonly PolygonErrorKind[] = [
+  "index-out-of-range",
+  "too-few-vertices",
+  "repeated-vertex",
+  "overlapping-edges",
+  "self-intersection",
+  "rings-intersect",
+  "disconnected-interior",
+  "hole-outside-outer-ring",
+  "nested-holes",
+  "polygons-overlap",
+  "coordinate-range",
+];
 
 interface FullTopology {
   triangles: Uint32Array;
@@ -68,9 +86,16 @@ export class Delaunay32 {
     this.#setPolygons(input.polygons);
 
     const full = input.resultDetail === "full";
-    this.#checkStatus(this.#module._d32_triangulate(handle, full ? 1 : 0));
+    this.#checkStatus(
+      this.#module._d32_triangulate(
+        handle,
+        full ? 1 : 0,
+        strictPolygonsFlag(input.strictPolygons),
+      ),
+    );
 
     const report = this.#readTriangulationReport();
+    const polygonErrors = this.#readPolygonErrors();
     const reportExtension =
       input.points instanceof Int32Array
         ? {}
@@ -81,6 +106,7 @@ export class Delaunay32 {
         triangles: this.#readTriangles(),
         report,
         ...reportExtension,
+        polygonErrors,
       };
     }
     return {
@@ -88,6 +114,7 @@ export class Delaunay32 {
       ...this.#readFullTopology(),
       report,
       ...reportExtension,
+      polygonErrors,
     };
   }
 
@@ -112,6 +139,7 @@ export class Delaunay32 {
       boundaryPointCount,
     );
     const quantization = normalizeQuantizationOptions(input.quantization);
+    const strictPolygons = strictPolygonsFlag(input.strictPolygons);
     const flat = flattenPolygons(input.polygons);
     if (flat.domainOffsets.length < 2) {
       throw new Delaunay32Error(
@@ -156,6 +184,7 @@ export class Delaunay32 {
           quantization.maximumError,
           quantization.collisionPolicy,
           full ? 1 : 0,
+          strictPolygons,
         ),
       );
     } finally {
@@ -172,6 +201,7 @@ export class Delaunay32 {
       report: this.#readTriangulationReport(),
       quantizationReport: this.#readQuantizationReport(),
       pipelineReport: this.#readSamplingPipelineReport(),
+      polygonErrors: this.#readPolygonErrors(),
     };
     if (!full) {
       return {
@@ -343,6 +373,37 @@ export class Delaunay32 {
     };
   }
 
+  #readPolygonErrors(): PolygonError[] {
+    const handle = this.#requireHandle();
+    const records = copyUint32FromWasm(
+      this.#module,
+      this.#module._d32_polygon_errors_data(handle),
+      this.#module._d32_polygon_errors_size(handle),
+    );
+    const errors: PolygonError[] = [];
+    for (
+      let index = 0, offset = 0;
+      offset + POLYGON_ERROR_RECORD_SIZE <= records.length;
+      index += 1, offset += POLYGON_ERROR_RECORD_SIZE
+    ) {
+      const field = (local: number) => records[offset + local] as number;
+      const error: PolygonError = {
+        kind: POLYGON_ERROR_KINDS[field(0)] ?? "index-out-of-range",
+        at: { polygon: field(1), ring: field(2), vertex: field(3) },
+        other: { polygon: field(4), ring: field(5), vertex: field(6) },
+        message: readCString(
+          this.#module,
+          this.#module._d32_polygon_error_message(handle, index),
+        ),
+      };
+      if (field(7) !== 0) {
+        error.location = { x: field(8) | 0, y: field(9) | 0 };
+      }
+      errors.push(error);
+    }
+    return errors;
+  }
+
   #readTriangles(): Uint32Array {
     const handle = this.#requireHandle();
     return copyUint32FromWasm(
@@ -412,8 +473,14 @@ export class Delaunay32 {
       this.#module._d32_error_message(handle),
     );
     switch (code) {
-      case 1:
-        throw new Delaunay32Error("invalid-input", message);
+      case 1: {
+        const polygonErrors = this.#readPolygonErrors();
+        throw new Delaunay32Error(
+          "invalid-input",
+          message,
+          polygonErrors.length === 0 ? undefined : { polygonErrors },
+        );
+      }
       case 2:
         throw new Delaunay32Error("out-of-memory", message);
       default:
@@ -430,4 +497,14 @@ export class Delaunay32 {
     }
     return this.#handle;
   }
+}
+
+function strictPolygonsFlag(value: boolean | undefined): 0 | 1 {
+  if (value !== undefined && typeof value !== "boolean") {
+    throw new Delaunay32Error(
+      "invalid-input",
+      "strictPolygons must be a boolean.",
+    );
+  }
+  return value === true ? 1 : 0;
 }

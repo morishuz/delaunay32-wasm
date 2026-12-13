@@ -9,6 +9,7 @@ import type {
   TriangulationResult,
 } from "./types.js";
 import type {
+  WorkerErrorPayload,
   WorkerInboundMessage,
   WorkerOutboundMessage,
   WorkerRequestMessage,
@@ -88,11 +89,7 @@ function resultTransfers(
   return [result.points.buffer];
 }
 
-function serializeError(error: unknown): {
-  code: Delaunay32Error["code"];
-  message: string;
-  stack?: string;
-} {
+function serializeError(error: unknown): WorkerErrorPayload {
   const normalized =
     error instanceof Delaunay32Error
       ? error
@@ -105,6 +102,9 @@ function serializeError(error: unknown): {
     code: normalized.code,
     message: normalized.message,
     ...(normalized.stack === undefined ? {} : { stack: normalized.stack }),
+    ...(normalized.polygonErrors === undefined
+      ? {}
+      : { polygonErrors: [...normalized.polygonErrors] }),
   };
 }
 

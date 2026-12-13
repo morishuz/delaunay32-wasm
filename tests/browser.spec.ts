@@ -576,15 +576,22 @@ test("errors are typed and a failed problem can be followed by a valid one", asy
     } catch (error) {
       invalidQuantizationCode = (error as { code?: string }).code ?? "";
     }
+    // A self-intersecting domain is skipped and reported by default and
+    // rejected in strict mode.
+    const bowtie = {
+      boundaryPoints: new Float64Array([
+        0, 0, 10, 10, 0, 10, 10, 0,
+      ]),
+      polygons: [{ outerRing: new Uint32Array([0, 1, 2, 3]) }],
+      sampling: { mode: "uniform" as const, pointCount: 4 },
+    };
+    const skippedPipeline = api.sampleAndTriangulate(bowtie);
+    const skippedPipelineKinds = skippedPipeline.polygonErrors.map(
+      (error: { kind: string }) => error.kind,
+    );
     let failedPipelineCode = "";
     try {
-      api.sampleAndTriangulate({
-        boundaryPoints: new Float64Array([
-          0, 0, 10, 10, 0, 10, 10, 0,
-        ]),
-        polygons: [{ outerRing: new Uint32Array([0, 1, 2, 3]) }],
-        sampling: { mode: "uniform", pointCount: 4 },
-      });
+      api.sampleAndTriangulate({ ...bowtie, strictPolygons: true });
     } catch (error) {
       failedPipelineCode = (error as { code?: string }).code ?? "";
     }
@@ -605,6 +612,8 @@ test("errors are typed and a failed problem can be followed by a valid one", asy
       invalidCode,
       invalidQuantizationCode,
       failedPipelineCode,
+      skippedPipelineKinds,
+      skippedPipelineTriangles: skippedPipeline.triangles.length,
       disposedCode,
       triangles: [...valid.triangles],
     };
@@ -612,6 +621,8 @@ test("errors are typed and a failed problem can be followed by a valid one", asy
   expect(output.invalidCode).toBe("invalid-input");
   expect(output.invalidQuantizationCode).toBe("invalid-input");
   expect(output.failedPipelineCode).toBe("invalid-input");
+  expect(output.skippedPipelineKinds).toEqual(["self-intersection"]);
+  expect(output.skippedPipelineTriangles).toBe(0);
   expect(output.disposedCode).toBe("disposed");
   expect(output.triangles).toHaveLength(3);
 });

@@ -6,8 +6,8 @@ import type {
 } from "./types.js";
 import { Delaunay32Worker } from "./worker-client.js";
 
-export const version = "0.1.0";
-export const coreVersion = "0.6.2";
+export const version = "0.3.0";
+export const coreVersion = "0.9.0";
 
 export async function createDelaunay32(
   options: CreateDelaunay32Options = {},
@@ -22,7 +22,10 @@ export async function createDelaunay32Worker(
 }
 
 export { Delaunay32Error } from "./errors.js";
-export type { Delaunay32ErrorCode } from "./errors.js";
+export type {
+  Delaunay32ErrorCode,
+  Delaunay32ErrorOptions,
+} from "./errors.js";
 export { Delaunay32 } from "./sync.js";
 export { Delaunay32Worker } from "./worker-client.js";
 export type {
@@ -36,6 +39,9 @@ export type {
   GridStepQuantizationOptions,
   PointArray,
   PolygonDomain,
+  PolygonError,
+  PolygonErrorKind,
+  PolygonVertex,
   QuantizationOptions,
   QuantizationReport,
   QuantizationResult,

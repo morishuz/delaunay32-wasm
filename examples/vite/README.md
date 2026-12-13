@@ -6,6 +6,8 @@ for the API call and UI flow.
 
 - `scene.ts` builds the full-viewport frame with the logo cut out as holes,
   subdividing long edges to match the sample spacing.
+- `playground.ts` merges the playground's rings and letters with polygon-clipping
+  and builds the inside and outside triangulation inputs.
 - `renderer.ts` is the small public drawing interface used by the demo.
 - `webgl-mesh.ts` contains the isolated WebGL implementation needed to draw
   100,000 points without expanding indexed triangles in JavaScript.

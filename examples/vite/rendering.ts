@@ -8,6 +8,25 @@ export const DEMO_STYLE = {
   svgLineWidth: 0.12,
 } as const;
 
+/** Warm counterpart used for the merged shapes in the playground. */
+export const INSIDE_STYLE = {
+  trianglePalette: ["#ffe3c7", "#ffb38c", "#f27b6a", "#b4566e", "#5d3a5e"],
+  triangleEdge: "#6a3546",
+} as const;
+
+export interface MeshPalette {
+  trianglePalette: readonly string[];
+  triangleEdge: string;
+}
+
+/** One triangulation result drawn with its own colours. */
+export interface MeshLayer {
+  points: Int32Array;
+  triangles: Uint32Array;
+  boundaryPointCount: number;
+  palette: MeshPalette;
+}
+
 export interface ViewBounds {
   minX: number;
   minY: number;

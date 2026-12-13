@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a Playground shape to the demo: draggable rings and individually draggable letters merge into one outline, meshed in a warm palette, with the rest of the frame meshed in the usual colours. Click empty space to add a ring, scroll over a ring to resize it, and double-click a ring to remove it. The stats card adds a "merging shapes" line for the JavaScript polygon union (polygon-clipping, a demo-only development dependency).
+
+## Unreleased
+
 - Redesign the demo: the mesh now fills the whole window. The default shape is a plain rectangle, which shows triangulation speed on its own (about 65 ms round trip for 100,000 points). The Logo cut-out shape removes the Delaunay32 logo as holes, with the letter counters meshed as separate island polygons; drag anywhere to move the logo, and every move re-samples and re-triangulates. A stats card breaks each run down into triangulation, point sampling, and everything else, with a bar showing the split and the total. Boundary edges are subdivided to match the sample spacing, and Save SVG exports the full view.
 
 ## 0.3.0 - 2026-12-13

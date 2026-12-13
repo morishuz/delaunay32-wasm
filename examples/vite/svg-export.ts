@@ -1,14 +1,18 @@
-import { DEMO_STYLE, type RenderOptions, type ViewBounds } from "./rendering.js";
+import {
+  DEMO_STYLE,
+  type MeshLayer,
+  type RenderOptions,
+  type ViewBounds,
+} from "./rendering.js";
+import type { OutlineLayer } from "./renderer.js";
 
 const SVG_WIDTH = 1_600;
 const POINT_RADIUS = 1;
 
 export interface SvgExportInput {
-  points: Int32Array;
-  triangles: Uint32Array;
   bounds: ViewBounds;
-  boundaryPointCount: number;
-  rings: readonly Uint32Array[];
+  layers: readonly MeshLayer[];
+  outlines: readonly OutlineLayer[];
   options: RenderOptions;
 }
 
@@ -22,8 +26,12 @@ export function createDemoSvg(input: SvgExportInput): string {
     `<title>Delaunay32 polygon triangulation</title>`,
   ];
 
-  appendTriangles(elements, input, transform);
-  appendPoints(elements, input, transform);
+  for (const layer of input.layers) {
+    appendTriangles(elements, layer, input.options, transform);
+  }
+  for (const layer of input.layers) {
+    appendPoints(elements, layer, input.options, transform);
+  }
   appendPolygonOutline(elements, input, transform);
 
   return [
@@ -69,33 +77,33 @@ function screenTransform(bounds: ViewBounds, height: number): ScreenTransform {
 
 function appendTriangles(
   elements: string[],
-  input: SvgExportInput,
+  input: MeshLayer,
+  options: RenderOptions,
   transform: ScreenTransform,
 ): void {
-  if ((!input.options.fill && !input.options.triangleEdges) || input.triangles.length === 0) {
+  if ((!options.fill && !options.triangleEdges) || input.triangles.length === 0) {
     return;
   }
+  const palette = input.palette.trianglePalette;
 
   const pathGroups = Array.from(
-    { length: input.options.fill ? DEMO_STYLE.trianglePalette.length : 1 },
+    { length: options.fill ? palette.length : 1 },
     () => [] as string[],
   );
   for (let offset = 0; offset < input.triangles.length; offset += 3) {
     const i0 = input.triangles[offset] as number;
     const i1 = input.triangles[offset + 1] as number;
     const i2 = input.triangles[offset + 2] as number;
-    const color = input.options.fill ? triangleColorIndex(i0, i1, i2) : 0;
+    const color = options.fill ? triangleColorIndex(i0, i1, i2, palette.length) : 0;
     pathGroups[color]?.push(trianglePath(input.points, transform, i0, i1, i2));
   }
 
   for (let color = 0; color < pathGroups.length; color += 1) {
     const paths = pathGroups[color] as string[];
     if (paths.length === 0) continue;
-    const fill = input.options.fill
-      ? DEMO_STYLE.trianglePalette[color] as string
-      : "none";
-    const stroke = input.options.triangleEdges
-      ? ` stroke="${DEMO_STYLE.triangleEdge}" stroke-width="${DEMO_STYLE.svgLineWidth}" stroke-linejoin="round"`
+    const fill = options.fill ? palette[color] as string : "none";
+    const stroke = options.triangleEdges
+      ? ` stroke="${input.palette.triangleEdge}" stroke-width="${DEMO_STYLE.svgLineWidth}" stroke-linejoin="round"`
       : "";
     elements.push(`<path d="${paths.join("")}" fill="${fill}"${stroke}/>`);
   }
@@ -103,17 +111,18 @@ function appendTriangles(
 
 function appendPoints(
   elements: string[],
-  input: SvgExportInput,
+  input: MeshLayer,
+  options: RenderOptions,
   transform: ScreenTransform,
 ): void {
-  if (!input.options.nodes && !input.options.polygonNodes) return;
+  if (!options.nodes && !options.polygonNodes) return;
   const paths: string[] = [];
-  if (input.options.polygonNodes) {
+  if (options.polygonNodes) {
     for (let index = 0; index < input.boundaryPointCount; index += 1) {
       paths.push(pointPath(input.points, transform, index));
     }
   }
-  if (input.options.nodes) {
+  if (options.nodes) {
     for (let index = input.boundaryPointCount; index < input.points.length / 2; index += 1) {
       paths.push(pointPath(input.points, transform, index));
     }
@@ -132,15 +141,17 @@ function appendPolygonOutline(
 ): void {
   if (!input.options.polygonOutline) return;
   const paths: string[] = [];
-  for (const ring of input.rings) {
-    if (ring.length === 0) continue;
-    const [firstX, firstY] = transform.point(input.points, ring[0] as number);
-    let path = `M${coordinate(firstX)} ${coordinate(firstY)}`;
-    for (let offset = 1; offset < ring.length; offset += 1) {
-      const [x, y] = transform.point(input.points, ring[offset] as number);
-      path += `L${coordinate(x)} ${coordinate(y)}`;
+  for (const { points, rings } of input.outlines) {
+    for (const ring of rings) {
+      if (ring.length === 0) continue;
+      const [firstX, firstY] = transform.point(points, ring[0] as number);
+      let path = `M${coordinate(firstX)} ${coordinate(firstY)}`;
+      for (let offset = 1; offset < ring.length; offset += 1) {
+        const [x, y] = transform.point(points, ring[offset] as number);
+        path += `L${coordinate(x)} ${coordinate(y)}`;
+      }
+      paths.push(`${path}Z`);
     }
-    paths.push(`${path}Z`);
   }
   if (paths.length > 0) {
     elements.push(
@@ -173,8 +184,8 @@ function pointPath(
   return `M${left} ${centerY}a${POINT_RADIUS} ${POINT_RADIUS} 0 1 0 ${POINT_RADIUS * 2} 0a${POINT_RADIUS} ${POINT_RADIUS} 0 1 0 ${-POINT_RADIUS * 2} 0`;
 }
 
-function triangleColorIndex(i0: number, i1: number, i2: number): number {
-  return (i0 * 17 + i1 * 31 + i2 * 43) % DEMO_STYLE.trianglePalette.length;
+function triangleColorIndex(i0: number, i1: number, i2: number, colors: number): number {
+  return (i0 * 17 + i1 * 31 + i2 * 43) % colors;
 }
 
 function coordinate(value: number): string {

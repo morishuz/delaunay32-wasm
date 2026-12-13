@@ -7,15 +7,18 @@ interface RawLogoGeometry {
   polygons: Array<{ outer: number[]; holes: number[][] }>;
 }
 
-type Ring = ReadonlyArray<readonly [number, number]>;
+export type Pair = [number, number];
+export type Ring = ReadonlyArray<readonly [number, number]>;
+/** Outer ring followed by its holes, as used by polygon-clipping. */
+export type ShapePolygon = Pair[][];
 
-/** One triangulation request: a full-viewport frame, optionally with the logo cut out. */
+/** One triangulation request inside the full-viewport frame. */
 export interface Scene {
   boundaryPoints: Float64Array;
   boundaryPointCount: number;
   polygons: PolygonDomain[];
-  /** Logo rings only; the frame edge coincides with the canvas border. */
-  logoRings: Uint32Array[];
+  /** Rings drawn as outlines; the frame edge coincides with the canvas border. */
+  outlineRings: Uint32Array[];
   bounds: ViewBounds;
 }
 
@@ -33,22 +36,23 @@ const LOGO_HEIGHT_FRACTION = 0.6;
 // Boundary edges are subdivided to a multiple of the sample spacing. Every
 // boundary edge adds to the sampler's inside test, so this trades a little
 // sliver-ness along the edges for faster sampling at high point counts.
-const FRAME_EDGE_FACTOR = 2;
-const LOGO_EDGE_FACTOR = 3;
+export const FRAME_EDGE_FACTOR = 2;
+export const SHAPE_EDGE_FACTOR = 3;
 
 const source = logoGeometryJson as RawLogoGeometry;
 const logoBounds = ringBounds(source.points);
-const LOGO_WIDTH = logoBounds.maxX - logoBounds.minX;
-const LOGO_HEIGHT = logoBounds.maxY - logoBounds.minY;
+export const LOGO_WIDTH = logoBounds.maxX - logoBounds.minX;
+export const LOGO_HEIGHT = logoBounds.maxY - logoBounds.minY;
 
-// Each glyph outline becomes a hole in the frame, and each counter (the inside
-// of "D", "e", "a", ...) becomes its own small island polygon.
+// Glyph outlines run counter-clockwise and their counters (the inside of "D",
+// "e", "a", ...) clockwise, centred on the origin.
 const GLYPHS = source.polygons.map((polygon) => ({
-  outer: polygon.outer.map((index) => centered(source.points[index] as [number, number])),
+  outer: polygon.outer.map((index) => centered(source.points[index] as Pair)),
   holes: polygon.holes.map((hole) =>
-    hole.map((index) => centered(source.points[index] as [number, number])),
+    hole.map((index) => centered(source.points[index] as Pair)),
   ),
 }));
+export const GLYPH_COUNT = GLYPHS.length;
 
 /** Frame dimensions that fill a canvas of the given aspect ratio. */
 export function frameLayout(aspect: number, previous?: SceneLayout): SceneLayout {
@@ -79,90 +83,152 @@ export function clampLayout(layout: SceneLayout): SceneLayout {
   };
 }
 
-/**
- * Builds the boundary for a given interior point count. Long boundary edges
- * are subdivided to roughly the sample spacing so the mesh stays even right up
- * to the frame and the letter outlines.
- */
-export function buildScene(
-  layout: SceneLayout,
-  interiorPoints: number,
-  withLogo = true,
-): Scene {
-  const spacing = Math.sqrt((layout.width * layout.height) / Math.max(1, interiorPoints));
-  const offsetX = Math.round(layout.centerX);
-  const offsetY = Math.round(layout.centerY);
-  const coordinates: number[] = [];
-  const indexOf = new Map<string, number>();
-
-  const addRing = (ring: Ring, step: number): Uint32Array => {
-    const indices: number[] = [];
-    const dense = densify(ring, step);
-    for (const [x, y] of dense) {
-      const key = `${x},${y}`;
-      let index = indexOf.get(key);
-      if (index !== undefined && index === indices[indices.length - 1]) continue;
-      if (index === undefined) {
-        index = coordinates.length / 2;
-        indexOf.set(key, index);
-        coordinates.push(x, y);
-      }
-      indices.push(index);
-    }
-    if (indices.length > 1 && indices[0] === indices[indices.length - 1]) indices.pop();
-    return new Uint32Array(indices);
-  };
-
-  const translate = (ring: Ring): Ring =>
-    ring.map(([x, y]) => [x + offsetX, y + offsetY] as const);
-
-  const w = layout.width;
-  const h = layout.height;
-  const bounds = { minX: 0, minY: 0, maxX: w, maxY: h };
-  if (!withLogo) {
-    // Only the corners form the ring, which keeps the sampler's inside test
-    // to four edges. Extra points along the sides are not part of any ring;
-    // they split the frame edges so the border triangles stay well shaped.
-    const corners = addRing([[0, 0], [w, 0], [w, h], [0, h]], Number.POSITIVE_INFINITY);
-    for (const [x, y] of densify([[0, 0], [w, 0], [w, h], [0, h]], spacing)) {
-      if (!indexOf.has(`${x},${y}`)) coordinates.push(x, y);
-    }
-    return {
-      boundaryPoints: new Float64Array(coordinates),
-      boundaryPointCount: coordinates.length / 2,
-      polygons: [{ outerRing: corners }],
-      logoRings: [],
-      bounds,
-    };
-  }
-  const frame = addRing([[0, 0], [w, 0], [w, h], [0, h]], spacing * FRAME_EDGE_FACTOR);
-
-  const logoRings: Uint32Array[] = [];
-  const frameHoles: Uint32Array[] = [];
-  const islands: PolygonDomain[] = [];
-  for (const glyph of GLYPHS) {
-    // Glyph outlines are counter-clockwise; as holes they run clockwise.
-    const hole = addRing(translate(glyph.outer).slice().reverse(), spacing * LOGO_EDGE_FACTOR);
-    frameHoles.push(hole);
-    logoRings.push(hole);
-    for (const counter of glyph.holes) {
-      const island = addRing(translate(counter).slice().reverse(), spacing * LOGO_EDGE_FACTOR);
-      islands.push({ outerRing: island });
-      logoRings.push(island);
-    }
-  }
-
-  return {
-    boundaryPoints: new Float64Array(coordinates),
-    boundaryPointCount: coordinates.length / 2,
-    polygons: [{ outerRing: frame, holes: frameHoles }, ...islands],
-    logoRings,
-    bounds: { minX: 0, minY: 0, maxX: w, maxY: h },
-  };
+/** Average distance between samples when `points` fill the whole frame. */
+export function sampleSpacing(layout: SceneLayout, points: number): number {
+  return Math.sqrt((layout.width * layout.height) / Math.max(1, points));
 }
 
-function densify(ring: Ring, spacing: number): Array<[number, number]> {
-  const output: Array<[number, number]> = [];
+/**
+ * The logo's glyphs centred on the layout centre. `offsets` moves individual
+ * glyphs, in frame units, for the playground.
+ */
+export function logoPolygons(
+  layout: SceneLayout,
+  offsets?: readonly Pair[],
+): ShapePolygon[] {
+  return GLYPHS.map((glyph, index) => {
+    const [ox, oy] = offsets?.[index] ?? [0, 0];
+    const dx = Math.round(layout.centerX + ox);
+    const dy = Math.round(layout.centerY + oy);
+    const move = (ring: Pair[]): Pair[] => ring.map(([x, y]) => [x + dx, y + dy]);
+    return [move(glyph.outer), ...glyph.holes.map(move)];
+  });
+}
+
+/** Index of the topmost glyph whose outline contains the point, if any. */
+export function glyphAt(
+  layout: SceneLayout,
+  offsets: readonly Pair[],
+  x: number,
+  y: number,
+): number | undefined {
+  for (let index = GLYPHS.length - 1; index >= 0; index -= 1) {
+    const [ox, oy] = offsets[index] ?? [0, 0];
+    const localX = x - layout.centerX - ox;
+    const localY = y - layout.centerY - oy;
+    if (ringContains((GLYPHS[index] as { outer: Pair[] }).outer, localX, localY)) {
+      return index;
+    }
+  }
+  return undefined;
+}
+
+/** True when the frame point lies within the logo's bounding box. */
+export function logoContains(layout: SceneLayout, x: number, y: number): boolean {
+  return (
+    Math.abs(x - layout.centerX) <= LOGO_WIDTH / 2 &&
+    Math.abs(y - layout.centerY) <= LOGO_HEIGHT / 2
+  );
+}
+
+export function frameRing(layout: SceneLayout): Pair[] {
+  const w = layout.width;
+  const h = layout.height;
+  return [[0, 0], [w, 0], [w, h], [0, h]];
+}
+
+/**
+ * Collects integer boundary points for one triangulation call. Rings that
+ * share a coordinate share its index, and long edges are subdivided.
+ */
+export class BoundaryBuilder {
+  readonly #coordinates: number[] = [];
+  readonly #indexOf = new Map<string, number>();
+
+  /** Adds a ring and returns its indices, or undefined if it collapsed. */
+  addRing(ring: Ring, step: number): Uint32Array | undefined {
+    const indices: number[] = [];
+    for (const [x, y] of densify(ring, step)) {
+      const index = this.#index(x, y);
+      if (index !== indices[indices.length - 1]) indices.push(index);
+    }
+    while (indices.length > 1 && indices[0] === indices[indices.length - 1]) {
+      indices.pop();
+    }
+    return indices.length >= 3 ? new Uint32Array(indices) : undefined;
+  }
+
+  /** Adds points that belong to no ring, such as splits along the frame. */
+  addLoosePoints(ring: Ring, step: number): void {
+    for (const [x, y] of densify(ring, step)) this.#index(x, y);
+  }
+
+  build(polygons: PolygonDomain[], outlineRings: Uint32Array[], layout: SceneLayout): Scene {
+    return {
+      boundaryPoints: new Float64Array(this.#coordinates),
+      boundaryPointCount: this.#coordinates.length / 2,
+      polygons,
+      outlineRings,
+      bounds: { minX: 0, minY: 0, maxX: layout.width, maxY: layout.height },
+    };
+  }
+
+  #index(x: number, y: number): number {
+    const key = `${x},${y}`;
+    let index = this.#indexOf.get(key);
+    if (index === undefined) {
+      index = this.#coordinates.length / 2;
+      this.#indexOf.set(key, index);
+      this.#coordinates.push(x, y);
+    }
+    return index;
+  }
+}
+
+/**
+ * Plain rectangle. Only the corners form the ring, which keeps the sampler's
+ * inside test to four edges. Extra points along the sides are not part of any
+ * ring; they split the frame edges so the border triangles stay well shaped.
+ */
+export function buildRectangleScene(layout: SceneLayout, interiorPoints: number): Scene {
+  const builder = new BoundaryBuilder();
+  const corners = builder.addRing(frameRing(layout), Number.POSITIVE_INFINITY);
+  builder.addLoosePoints(frameRing(layout), sampleSpacing(layout, interiorPoints));
+  return builder.build(corners === undefined ? [] : [{ outerRing: corners }], [], layout);
+}
+
+/**
+ * The frame with the logo cut out: each glyph outline is a hole in the frame,
+ * and each counter becomes its own small island polygon.
+ */
+export function buildLogoScene(layout: SceneLayout, interiorPoints: number): Scene {
+  const spacing = sampleSpacing(layout, interiorPoints);
+  const builder = new BoundaryBuilder();
+  const frame = builder.addRing(frameRing(layout), spacing * FRAME_EDGE_FACTOR);
+  const outlineRings: Uint32Array[] = [];
+  const frameHoles: Uint32Array[] = [];
+  const islands: PolygonDomain[] = [];
+  for (const [outer, ...counters] of logoPolygons(layout)) {
+    // As a hole the glyph outline runs clockwise; as islands the counters
+    // run counter-clockwise.
+    const hole = builder.addRing((outer as Pair[]).slice().reverse(), spacing * SHAPE_EDGE_FACTOR);
+    if (hole !== undefined) {
+      frameHoles.push(hole);
+      outlineRings.push(hole);
+    }
+    for (const counter of counters) {
+      const island = builder.addRing(counter.slice().reverse(), spacing * SHAPE_EDGE_FACTOR);
+      if (island === undefined) continue;
+      islands.push({ outerRing: island });
+      outlineRings.push(island);
+    }
+  }
+  const polygons = frame === undefined ? [] : [{ outerRing: frame, holes: frameHoles }];
+  return builder.build([...polygons, ...islands], outlineRings, layout);
+}
+
+export function densify(ring: Ring, spacing: number): Pair[] {
+  const output: Pair[] = [];
   for (let index = 0; index < ring.length; index += 1) {
     const [x0, y0] = ring[index] as readonly [number, number];
     const [x1, y1] = ring[(index + 1) % ring.length] as readonly [number, number];
@@ -175,14 +241,27 @@ function densify(ring: Ring, spacing: number): Array<[number, number]> {
   return output;
 }
 
-function centered([x, y]: [number, number]): [number, number] {
+/** Even-odd point-in-ring test, used only for picking shapes with the mouse. */
+export function ringContains(ring: Ring, x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, yi] = ring[i] as readonly [number, number];
+    const [xj, yj] = ring[j] as readonly [number, number];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function centered([x, y]: Pair): Pair {
   return [
     Math.round(x - logoBounds.minX - LOGO_WIDTH / 2),
     Math.round(y - logoBounds.minY - LOGO_HEIGHT / 2),
   ];
 }
 
-function ringBounds(points: readonly [number, number][]): ViewBounds {
+function ringBounds(points: readonly Pair[]): ViewBounds {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -196,7 +275,7 @@ function ringBounds(points: readonly [number, number][]): ViewBounds {
   return { minX, minY, maxX, maxY };
 }
 
-function clamp(value: number, minimum: number, maximum: number): number {
+export function clamp(value: number, minimum: number, maximum: number): number {
   if (minimum > maximum) return (minimum + maximum) / 2;
   return Math.min(maximum, Math.max(minimum, value));
 }

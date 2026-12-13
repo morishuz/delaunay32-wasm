@@ -8,3 +8,8 @@ revision through CMake FetchContent.
 The generated WebAssembly and JavaScript loader are produced with Emscripten
 6.0.6. Emscripten's compiler toolchain is not included in the npm package.
 The package has no runtime JavaScript dependencies.
+
+The demo page (`index.html` and `examples/vite`) also bundles
+[polygon-clipping](https://github.com/mfogel/polygon-clipping) 0.15.7,
+licensed under MIT, to merge the playground's rings and letters. It is a
+development dependency only and is not part of the npm package.

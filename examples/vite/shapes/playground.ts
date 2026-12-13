@@ -1,3 +1,7 @@
+// The playground's shape logic: rings and letters merged into one outline with
+// polygon-clipping. Nothing here calls Delaunay32; it only produces the two
+// regions (inside and outside the merged shape) that ../triangulate.ts fills.
+
 import type { PolygonDomain } from "delaunay32";
 import polygonClipping from "polygon-clipping";
 import {

@@ -2,7 +2,7 @@
 
 The distributed package contains a WebAssembly build of
 [Delaunay32](https://github.com/morishuz/delaunay32), licensed under MIT and
-pinned at version 0.9.0 (commit `96f2f67`). Source builds fetch this exact
+pinned at version 0.9.2 (commit `d94a249`). Source builds fetch this exact
 revision through CMake FetchContent.
 
 The generated WebAssembly and JavaScript loader are produced with Emscripten

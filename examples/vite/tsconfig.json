@@ -8,5 +8,5 @@
       "delaunay32": ["dist/index.d.ts"]
     }
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "shapes/*.ts", "view/*.ts"]
 }

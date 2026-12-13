@@ -14,7 +14,7 @@ include(FetchContent)
 FetchContent_Declare(
     delaunay32
     GIT_REPOSITORY https://github.com/morishuz/delaunay32.git
-    GIT_TAG 96f2f67626b0d973a27e35805a607063a35af540
+    GIT_TAG d94a2498b3271ea48569b7fa195dacb9dfc35204
 )
 FetchContent_MakeAvailable(delaunay32)
 

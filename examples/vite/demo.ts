@@ -1,8 +1,4 @@
-import type {
-  Delaunay32Worker,
-  SampledTriangulationResult,
-  SamplingOptions,
-} from "delaunay32";
+import type { Delaunay32Worker, SampledTriangulationResult } from "delaunay32";
 import {
   MAX_RING_RADIUS,
   MIN_RING_RADIUS,
@@ -11,8 +7,8 @@ import {
   playgroundTarget,
   type PlaygroundTarget,
   type RingShape,
-} from "./playground.js";
-import { SceneRenderer, type OutlineLayer } from "./renderer.js";
+} from "./shapes/playground.js";
+import { SceneRenderer, type OutlineLayer } from "./view/renderer.js";
 import {
   DEMO_STYLE,
   INSIDE_STYLE,
@@ -20,7 +16,7 @@ import {
   type MeshPalette,
   type RenderOptions,
   type ViewBounds,
-} from "./rendering.js";
+} from "./view/rendering.js";
 import {
   buildLogoScene,
   buildRectangleScene,
@@ -30,10 +26,10 @@ import {
   type Pair,
   type Scene,
   type SceneLayout,
-} from "./scene.js";
-import { createDemoSvg, downloadSvg } from "./svg-export.js";
+} from "./shapes/scene.js";
+import { fillRegion, type SamplingMode } from "./triangulate.js";
+import { createDemoSvg, downloadSvg } from "./view/svg-export.js";
 
-type SamplingMode = SamplingOptions["mode"];
 type ShapeMode = "rectangle" | "logo" | "playground";
 
 interface DisplayInputs {
@@ -285,23 +281,13 @@ export function startDemo(worker: Delaunay32Worker): void {
       const results: SampledTriangulationResult[] = [];
       for (const job of jobs) {
         if (job.scene.polygons.length === 0) continue;
-        const result = await worker.sampleAndTriangulate({
-          boundaryPoints: job.scene.boundaryPoints,
-          polygons: job.scene.polygons,
-          sampling: samplingOptions(
-            selectedSamplingMode(elements.samplingInputs),
-            job.pointCount,
-            seed,
-          ),
-          // Scenes are built on an integer grid, so scale 1 preserves their
-          // boundaries exactly while samples are quantized to the same grid.
-          quantization: {
-            mode: "fixed-scale",
-            originX: 0,
-            originY: 0,
-            scale: 1,
-          },
-        });
+        const result = await fillRegion(
+          worker,
+          job.scene,
+          selectedSamplingMode(elements.samplingInputs),
+          job.pointCount,
+          seed,
+        );
         results.push(result);
         layers.push({
           points: result.points,
@@ -521,18 +507,6 @@ function currentRenderOptions(inputs: DisplayInputs): RenderOptions {
     polygonNodes: inputs.polygonNodes.checked,
     polygonOutline: inputs.polygonOutline.checked,
   };
-}
-
-function samplingOptions(
-  mode: SamplingMode,
-  pointCount: number,
-  seed: number,
-): SamplingOptions {
-  if (mode === "uniform") return { mode, pointCount, seed };
-  if (mode === "blue-noise") {
-    return { mode, pointCount, seed, candidatesPerPoint: 16 };
-  }
-  return { mode, pointCount, seed, jitter: 0.75 };
 }
 
 function selectedSamplingMode(inputs: readonly HTMLInputElement[]): SamplingMode {

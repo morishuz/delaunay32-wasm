@@ -1,6 +1,10 @@
+// Builds the demo's regions: plain geometry on an integer grid, with no
+// Delaunay32 calls. The result is passed to fillRegion() in ../triangulate.ts.
+
 import type { PolygonDomain } from "delaunay32";
 import logoGeometryJson from "./delaunay32_logo.json";
-import type { ViewBounds } from "./rendering.js";
+import type { Region } from "../triangulate.js";
+import type { ViewBounds } from "../view/rendering.js";
 
 interface RawLogoGeometry {
   points: Array<[number, number]>;
@@ -12,11 +16,9 @@ export type Ring = ReadonlyArray<readonly [number, number]>;
 /** Outer ring followed by its holes, as used by polygon-clipping. */
 export type ShapePolygon = Pair[][];
 
-/** One triangulation request inside the full-viewport frame. */
-export interface Scene {
-  boundaryPoints: Float64Array;
+/** One region to triangulate inside the full-viewport frame. */
+export interface Scene extends Region {
   boundaryPointCount: number;
-  polygons: PolygonDomain[];
   /** Rings drawn as outlines; the frame edge coincides with the canvas border. */
   outlineRings: Uint32Array[];
   bounds: ViewBounds;

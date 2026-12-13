@@ -14,7 +14,7 @@ test("self-contained logo demo runs directly from a local file", async ({ page }
 
   await page.goto(pathToFileURL(path.resolve("index.html")).href);
   await expect(page.locator("#save-svg")).toBeEnabled();
-  await expect(page.locator("#faces")).not.toHaveText("— triangles");
+  await expect(page.locator("#faces")).not.toHaveText("—");
   await expect(page.locator("#status")).toHaveCount(0);
   await expect(page.locator('input[name="sampling"]')).toHaveCount(3);
 

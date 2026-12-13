@@ -4,7 +4,8 @@ This is the readable source for the interactive Delaunay32 example. Start with
 [`main.ts`](main.ts), which creates the worker, then read [`demo.ts`](demo.ts)
 for the API call and UI flow.
 
-- `logo.ts` converts the JSON boundary into Delaunay32 typed-array inputs.
+- `scene.ts` builds the full-viewport frame with the logo cut out as holes,
+  subdividing long edges to match the sample spacing.
 - `renderer.ts` is the small public drawing interface used by the demo.
 - `webgl-mesh.ts` contains the isolated WebGL implementation needed to draw
   100,000 points without expanding indexed triangles in JavaScript.

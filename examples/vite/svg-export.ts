@@ -1,12 +1,6 @@
-import {
-  DEMO_STYLE,
-  paddedBounds,
-  type RenderOptions,
-  type ViewBounds,
-} from "./rendering.js";
+import { DEMO_STYLE, type RenderOptions, type ViewBounds } from "./rendering.js";
 
-const SVG_WIDTH = 1_200;
-const SVG_HEIGHT = 315;
+const SVG_WIDTH = 1_600;
 const POINT_RADIUS = 1;
 
 export interface SvgExportInput {
@@ -19,8 +13,11 @@ export interface SvgExportInput {
 }
 
 export function createDemoSvg(input: SvgExportInput): string {
-  const bounds = paddedBounds(input.bounds, 0.025);
-  const transform = screenTransform(bounds);
+  const bounds = input.bounds;
+  const height = Math.round(
+    (SVG_WIDTH * (bounds.maxY - bounds.minY)) / (bounds.maxX - bounds.minX),
+  );
+  const transform = screenTransform(bounds, height);
   const elements: string[] = [
     `<title>Delaunay32 polygon triangulation</title>`,
   ];
@@ -31,7 +28,7 @@ export function createDemoSvg(input: SvgExportInput): string {
 
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${SVG_WIDTH}" height="${SVG_HEIGHT}" viewBox="0 0 ${SVG_WIDTH} ${SVG_HEIGHT}"`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${SVG_WIDTH}" height="${height}" viewBox="0 0 ${SVG_WIDTH} ${height}"`,
     ` data-fill="${input.options.fill}" data-triangle-edges="${input.options.triangleEdges}"`,
     ` data-interior-nodes="${input.options.nodes}" data-polygon-nodes="${input.options.polygonNodes}"`,
     ` data-polygon-outline="${input.options.polygonOutline}" shape-rendering="geometricPrecision">`,
@@ -57,13 +54,13 @@ interface ScreenTransform {
   point(points: Int32Array, index: number): readonly [number, number];
 }
 
-function screenTransform(bounds: ViewBounds): ScreenTransform {
+function screenTransform(bounds: ViewBounds, height: number): ScreenTransform {
   const scaleX = SVG_WIDTH / (bounds.maxX - bounds.minX);
-  const scaleY = SVG_HEIGHT / (bounds.maxY - bounds.minY);
+  const scaleY = height / (bounds.maxY - bounds.minY);
   return {
     point(points, index) {
       const x = ((points[index * 2] as number) - bounds.minX) * scaleX;
-      const y = SVG_HEIGHT -
+      const y = height -
         ((points[index * 2 + 1] as number) - bounds.minY) * scaleY;
       return [x, y];
     },

@@ -3,8 +3,14 @@ import type {
   SampledTriangulationResult,
   SamplingOptions,
 } from "delaunay32";
-import { LOGO } from "./logo.js";
-import { LogoRenderer } from "./renderer.js";
+import {
+  buildScene,
+  clampLayout,
+  frameLayout,
+  type Scene,
+  type SceneLayout,
+} from "./scene.js";
+import { SceneRenderer } from "./renderer.js";
 import type { RenderOptions } from "./rendering.js";
 import { createDemoSvg, downloadSvg } from "./svg-export.js";
 
@@ -19,33 +25,42 @@ interface DisplayInputs {
 }
 
 interface DemoElements {
+  stage: HTMLElement;
   meshCanvas: HTMLCanvasElement;
   outlineCanvas: HTMLCanvasElement;
   pointInput: HTMLInputElement;
   pointCountOutput: HTMLOutputElement;
   samplingInputs: HTMLInputElement[];
+  shapeInputs: HTMLInputElement[];
+  hintOutput: HTMLElement;
   displayInputs: DisplayInputs;
   resampleButton: HTMLButtonElement;
   saveButton: HTMLButtonElement;
   faceOutput: HTMLElement;
   durationOutput: HTMLElement;
+  coreOutput: HTMLElement;
+  samplingOutput: HTMLElement;
+  otherOutput: HTMLElement;
+  rateOutput: HTMLElement;
+  bars: { triangulation: HTMLElement; sampling: HTMLElement; other: HTMLElement };
+}
+
+interface Snapshot {
+  scene: Scene;
+  result: SampledTriangulationResult;
 }
 
 export function startDemo(worker: Delaunay32Worker): void {
   const elements = findDemoElements();
-  const renderer = new LogoRenderer(
-    elements.meshCanvas,
-    elements.outlineCanvas,
-    LOGO.bounds,
-    LOGO.boundaryPointCount,
-    LOGO.rings,
-  );
+  const renderer = new SceneRenderer(elements.meshCanvas, elements.outlineCanvas);
 
-  let nextSeed = 1;
-  let latestResult: SampledTriangulationResult | undefined;
+  let seed = 1;
+  let layout = frameLayout(stageAspect(elements.stage));
+  let latest: Snapshot | undefined;
   let rerunRequested = false;
   let running = false;
   let scheduledFrame: number | undefined;
+  let drag: { pointerId: number; x: number; y: number; layout: SceneLayout } | undefined;
 
   elements.pointInput.addEventListener("input", () => {
     elements.pointCountOutput.textContent = formatInteger(
@@ -56,16 +71,58 @@ export function startDemo(worker: Delaunay32Worker): void {
   for (const input of elements.samplingInputs) {
     input.addEventListener("change", requestTriangulation);
   }
+  for (const input of elements.shapeInputs) {
+    input.addEventListener("change", () => {
+      updateShapeUi();
+      requestTriangulation();
+    });
+  }
+  updateShapeUi();
   for (const input of Object.values(elements.displayInputs)) {
     input.addEventListener("change", redraw);
   }
-  elements.resampleButton.addEventListener("click", requestTriangulation);
+  elements.resampleButton.addEventListener("click", () => {
+    seed += 1;
+    requestTriangulation();
+  });
   elements.saveButton.addEventListener("click", saveSvg);
 
-  const resizeObserver = new ResizeObserver(() => {
-    if (latestResult !== undefined) requestAnimationFrame(redraw);
+  // Dragging moves the logo holes through the frame; every move is a fresh
+  // sample-and-triangulate call, coalesced to at most one per animation frame.
+  elements.stage.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !logoSelected()) return;
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, layout };
+    elements.stage.setPointerCapture(event.pointerId);
+    elements.stage.classList.add("dragging");
   });
-  resizeObserver.observe(elements.meshCanvas);
+  elements.stage.addEventListener("pointermove", (event) => {
+    if (drag === undefined || event.pointerId !== drag.pointerId) return;
+    const unitsPerPixel = layout.width / Math.max(1, elements.stage.clientWidth);
+    layout = clampLayout({
+      ...layout,
+      centerX: drag.layout.centerX + (event.clientX - drag.x) * unitsPerPixel,
+      centerY: drag.layout.centerY - (event.clientY - drag.y) * unitsPerPixel,
+    });
+    requestTriangulation();
+  });
+  const endDrag = (event: PointerEvent): void => {
+    if (drag === undefined || event.pointerId !== drag.pointerId) return;
+    drag = undefined;
+    elements.stage.classList.remove("dragging");
+  };
+  elements.stage.addEventListener("pointerup", endDrag);
+  elements.stage.addEventListener("pointercancel", endDrag);
+
+  const resizeObserver = new ResizeObserver(() => {
+    const next = frameLayout(stageAspect(elements.stage), layout);
+    if (next.width !== layout.width || next.height !== layout.height) {
+      layout = next;
+      requestTriangulation();
+    } else if (latest !== undefined) {
+      requestAnimationFrame(redraw);
+    }
+  });
+  resizeObserver.observe(elements.stage);
   window.addEventListener(
     "beforeunload",
     () => {
@@ -77,8 +134,9 @@ export function startDemo(worker: Delaunay32Worker): void {
 
   requestTriangulation();
 
-  // Slider events can arrive faster than a worker call completes. One animation
-  // frame coalesces bursts, while the loop below guarantees the latest state runs.
+  // Slider and drag events can arrive faster than a worker call completes. One
+  // animation frame coalesces bursts, while the loop below guarantees the
+  // latest state runs.
   function requestTriangulation(): void {
     rerunRequested = true;
     if (running || scheduledFrame !== undefined) return;
@@ -107,16 +165,18 @@ export function startDemo(worker: Delaunay32Worker): void {
 
   async function triangulate(): Promise<void> {
     try {
+      const pointCount = Number(elements.pointInput.value);
       const start = performance.now();
+      const scene = buildScene(layout, pointCount, logoSelected());
       const result = await worker.sampleAndTriangulate({
-        boundaryPoints: LOGO.boundaryPoints,
-        polygons: LOGO.polygons,
+        boundaryPoints: scene.boundaryPoints,
+        polygons: scene.polygons,
         sampling: samplingOptions(
           selectedSamplingMode(elements.samplingInputs),
-          Number(elements.pointInput.value),
-          nextSeed++,
+          pointCount,
+          seed,
         ),
-        // The logo already uses integer coordinates, so scale 1 preserves its
+        // The scene is built on an integer grid, so scale 1 preserves its
         // boundary exactly while generated samples are quantized to the same grid.
         quantization: {
           mode: "fixed-scale",
@@ -127,47 +187,87 @@ export function startDemo(worker: Delaunay32Worker): void {
       });
       const elapsed = performance.now() - start;
 
-      latestResult = result;
+      latest = { scene, result };
       redraw();
-      elements.faceOutput.textContent =
-        `${formatInteger(result.triangles.length / 3)} triangles`;
-      elements.durationOutput.textContent = `${formatDuration(elapsed)} total`;
+      showTimings(result, elapsed);
     } catch (error) {
       console.error(error);
     }
   }
 
+  // The worker reports how long sampling and triangulation took inside
+  // WebAssembly; everything else (building the boundary, rounding points to
+  // the integer grid, and copying data to the worker and back) is the rest of
+  // the measured round trip.
+  function showTimings(result: SampledTriangulationResult, total: number): void {
+    const report = result.pipelineReport;
+    const triangulation = report.triangulationMilliseconds;
+    const sampling = report.samplingMilliseconds;
+    const other = Math.max(0, total - triangulation - sampling);
+    elements.faceOutput.textContent = formatInteger(result.triangles.length / 3);
+    elements.coreOutput.textContent = formatDuration(triangulation);
+    elements.samplingOutput.textContent = formatDuration(sampling);
+    elements.otherOutput.textContent = formatDuration(other);
+    elements.durationOutput.textContent = formatDuration(total);
+    elements.rateOutput.textContent = formatRate(result.points.length / 2, triangulation);
+    const sum = Math.max(1e-9, triangulation + sampling + other);
+    elements.bars.triangulation.style.width = `${(triangulation / sum) * 100}%`;
+    elements.bars.sampling.style.width = `${(sampling / sum) * 100}%`;
+    elements.bars.other.style.width = `${(other / sum) * 100}%`;
+  }
+
   function redraw(): void {
-    if (latestResult === undefined) return;
+    if (latest === undefined) return;
     renderer.draw(
-      latestResult.points,
-      latestResult.triangles,
+      latest.scene,
+      latest.result.points,
+      latest.result.triangles,
       currentRenderOptions(elements.displayInputs),
     );
   }
 
   function saveSvg(): void {
-    if (latestResult === undefined) return;
+    if (latest === undefined) return;
     downloadSvg(
       createDemoSvg({
-        points: latestResult.points,
-        triangles: latestResult.triangles,
-        bounds: LOGO.bounds,
-        boundaryPointCount: LOGO.boundaryPointCount,
-        rings: LOGO.rings,
+        points: latest.result.points,
+        triangles: latest.result.triangles,
+        bounds: latest.scene.bounds,
+        boundaryPointCount: latest.scene.boundaryPointCount,
+        rings: latest.scene.logoRings,
         options: currentRenderOptions(elements.displayInputs),
       }),
     );
   }
 
-  function setBusy(busy: boolean): void {
-    elements.resampleButton.disabled = busy;
-    elements.saveButton.disabled = busy || latestResult === undefined;
+  function logoSelected(): boolean {
+    return elements.shapeInputs.some((input) => input.checked && input.value === "logo");
   }
+
+  // The plain rectangle has four boundary edges, so the timings show the
+  // triangulator itself. The logo adds about 1,100 edges that every sampled
+  // candidate is tested against, and makes the stage draggable.
+  function updateShapeUi(): void {
+    const logo = logoSelected();
+    elements.stage.classList.toggle("draggable", logo);
+    elements.hintOutput.textContent = logo
+      ? "drag to move the logo"
+      : "single-core worker";
+  }
+
+  function setBusy(busy: boolean): void {
+    elements.resampleButton.disabled = busy && drag === undefined;
+    elements.saveButton.disabled = busy || latest === undefined;
+  }
+}
+
+function stageAspect(stage: HTMLElement): number {
+  return Math.max(0.2, stage.clientWidth / Math.max(1, stage.clientHeight));
 }
 
 function findDemoElements(): DemoElements {
   return {
+    stage: element("stage"),
     meshCanvas: element("mesh"),
     outlineCanvas: element("outline"),
     pointInput: element("points"),
@@ -175,6 +275,10 @@ function findDemoElements(): DemoElements {
     samplingInputs: Array.from(
       document.querySelectorAll<HTMLInputElement>('input[name="sampling"]'),
     ),
+    shapeInputs: Array.from(
+      document.querySelectorAll<HTMLInputElement>('input[name="shape"]'),
+    ),
+    hintOutput: element("hint"),
     displayInputs: {
       fill: element("fill"),
       triangleEdges: element("triangle-edges"),
@@ -186,6 +290,15 @@ function findDemoElements(): DemoElements {
     saveButton: element("save-svg"),
     faceOutput: element("faces"),
     durationOutput: element("duration"),
+    coreOutput: element("core"),
+    samplingOutput: element("sampling"),
+    otherOutput: element("other"),
+    rateOutput: element("rate"),
+    bars: {
+      triangulation: element("bar-triangulation"),
+      sampling: element("bar-sampling"),
+      other: element("bar-other"),
+    },
   };
 }
 
@@ -233,6 +346,13 @@ function element<T extends HTMLElement>(id: string): T {
 
 function formatInteger(value: number): string {
   return value.toLocaleString("en-US");
+}
+
+function formatRate(points: number, milliseconds: number): string {
+  if (milliseconds <= 0) return "—";
+  const perSecond = (points / milliseconds) * 1_000;
+  if (perSecond >= 1e6) return `${(perSecond / 1e6).toFixed(1)}M points/s`;
+  return `${Math.round(perSecond / 1e3)}k points/s`;
 }
 
 function formatDuration(milliseconds: number): string {

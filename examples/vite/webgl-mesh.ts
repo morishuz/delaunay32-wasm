@@ -134,19 +134,12 @@ export class WebGLMeshRenderer {
   readonly #pointProgram: WebGLProgram;
   readonly #maximumTextureSize: number;
   readonly #textureRowWidth: number;
-  readonly #bounds: ViewBounds;
-  readonly #boundaryPointCount: number;
+  #bounds: ViewBounds = { minX: 0, minY: 0, maxX: 1, maxY: 1 };
+  #boundaryPointCount = 0;
   #pointTexture: TextureStorage | undefined;
   #triangleTexture: TextureStorage | undefined;
 
-  constructor(
-    canvas: HTMLCanvasElement,
-    bounds: ViewBounds,
-    boundaryPointCount: number,
-  ) {
-    this.#bounds = bounds;
-    this.#boundaryPointCount = boundaryPointCount;
-
+  constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", {
       alpha: true,
       antialias: true,
@@ -179,7 +172,11 @@ export class WebGLMeshRenderer {
     triangles: Uint32Array,
     options: RenderOptions,
     pixelRatio: number,
+    bounds: ViewBounds,
+    boundaryPointCount: number,
   ): void {
+    this.#bounds = bounds;
+    this.#boundaryPointCount = boundaryPointCount;
     const gl = this.#gl;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT);

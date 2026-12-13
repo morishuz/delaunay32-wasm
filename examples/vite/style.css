@@ -22,43 +22,19 @@ button,
 input { font: inherit; }
 
 .demo {
-  width: min(1180px, calc(100% - 40px));
-  margin: 48px auto;
-}
-
-.topbar {
-  min-height: 38px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.topbar > div:first-child {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  min-width: 0;
-}
-
-.topbar strong {
-  font-size: 12px;
-  letter-spacing: -.01em;
-}
-
-.topbar > div:first-child span {
+  position: fixed;
+  inset: 0;
   overflow: hidden;
-  color: var(--muted);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 3.806 / 1;
-  overflow: hidden;
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
 }
+
+.stage.dragging { cursor: grabbing; }
 
 .stage canvas {
   position: absolute;
@@ -70,13 +46,100 @@ input { font: inherit; }
 
 #outline { pointer-events: none; }
 
+.card {
+  position: absolute;
+  z-index: 1;
+  border-radius: 10px;
+  background: rgb(238 240 235 / 88%);
+  box-shadow: 0 1px 2px rgb(23 26 25 / 10%), 0 8px 28px rgb(23 26 25 / 12%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.topbar {
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  max-width: calc(100% - 32px);
+  padding: 10px 14px;
+}
+
+.topbar strong {
+  font-size: 12px;
+  letter-spacing: -.01em;
+}
+
+.topbar span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats {
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat output {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.stat span {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.stat-primary output {
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -.02em;
+  line-height: 1;
+}
+
+.stat-row {
+  display: flex;
+  gap: 18px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 8px;
+}
+
 .controls {
-  width: min(620px, 100%);
+  bottom: 16px;
+  left: 16px;
+  width: min(340px, calc(100% - 32px));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 19px;
-  padding-top: 28px;
+  gap: 16px;
+  padding: 16px;
+}
+
+.option-columns {
+  display: flex;
+  gap: 36px;
 }
 
 .point-control { width: 100%; }
@@ -214,20 +277,11 @@ button:focus-visible,
 input:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
 button:disabled { opacity: .45; cursor: wait; }
 
-footer {
-  display: flex;
-  gap: 18px;
-  padding-top: 21px;
-  color: var(--muted);
-  font-size: 8px;
-  font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 620px) {
-  .demo { width: min(100% - 24px, 560px); margin: 20px auto; }
-  .topbar > div:first-child span { display: none; }
-  .stage { min-height: 160px; aspect-ratio: auto; overflow-x: auto; }
-  .stage canvas { width: 610px; max-width: none; }
-  .controls { padding-top: 24px; }
-  footer { flex-wrap: wrap; }
+  .topbar span { display: none; }
+  .stats { top: auto; right: 12px; bottom: auto; top: 12px; padding: 10px 12px; }
+  .stat-primary output { font-size: 20px; }
+  .topbar { top: 12px; left: 12px; }
+  .controls { left: 12px; bottom: 12px; width: calc(100% - 24px); }
+  .hint { display: none; }
 }

@@ -22,14 +22,3 @@ export interface RenderOptions {
   polygonNodes: boolean;
   polygonOutline: boolean;
 }
-
-export function paddedBounds(bounds: ViewBounds, ratio: number): ViewBounds {
-  const paddingX = (bounds.maxX - bounds.minX) * ratio;
-  const paddingY = (bounds.maxY - bounds.minY) * ratio;
-  return {
-    minX: bounds.minX - paddingX,
-    minY: bounds.minY - paddingY,
-    maxX: bounds.maxX + paddingX,
-    maxY: bounds.maxY + paddingY,
-  };
-}

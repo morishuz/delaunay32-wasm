@@ -11,7 +11,8 @@ import {
 import { SceneRenderer, type OutlineLayer } from "./view/renderer.js";
 import {
   DEMO_STYLE,
-  INSIDE_STYLE,
+  PLAYGROUND_INSIDE_STYLE,
+  PLAYGROUND_OUTSIDE_STYLE,
   type MeshLayer,
   type MeshPalette,
   type RenderOptions,
@@ -84,7 +85,6 @@ interface Snapshot {
 type DragTarget =
   | { kind: "logo"; layout: SceneLayout }
   | { kind: "ring"; index: number; start: RingShape }
-  | { kind: "glyph"; index: number; start: Pair }
   | { kind: "empty" };
 
 interface Drag {
@@ -167,11 +167,6 @@ export function startDemo(worker: Delaunay32Worker): void {
       if (ring === undefined) return;
       ring.x = clamp(target.start.x + (dx * unitsPerPixel) / layout.width, 0, 1);
       ring.y = clamp(target.start.y - (dy * unitsPerPixel) / layout.height, 0, 1);
-    } else if (target.kind === "glyph") {
-      playground.glyphOffsets[target.index] = [
-        target.start[0] + (dx * unitsPerPixel) / layout.width,
-        target.start[1] - (dy * unitsPerPixel) / layout.width,
-      ];
     } else {
       return;
     }
@@ -317,11 +312,19 @@ export function startDemo(worker: Delaunay32Worker): void {
       const scene = buildLogoScene(layout, pointCount);
       return { jobs: [{ scene, pointCount, palette: DEMO_STYLE }], mergeMilliseconds: 0 };
     }
-    const scenes = buildPlaygroundScenes(playgroundLayout(), playground, pointCount);
+    const scenes = buildPlaygroundScenes(layout, playground, pointCount);
     return {
       jobs: [
-        { scene: scenes.outside, pointCount: scenes.outsidePoints, palette: DEMO_STYLE },
-        { scene: scenes.inside, pointCount: scenes.insidePoints, palette: INSIDE_STYLE },
+        {
+          scene: scenes.outside,
+          pointCount: scenes.outsidePoints,
+          palette: PLAYGROUND_OUTSIDE_STYLE,
+        },
+        {
+          scene: scenes.inside,
+          pointCount: scenes.insidePoints,
+          palette: PLAYGROUND_INSIDE_STYLE,
+        },
       ],
       mergeMilliseconds: scenes.mergeMilliseconds,
     };
@@ -392,10 +395,6 @@ export function startDemo(worker: Delaunay32Worker): void {
     return value === "logo" || value === "playground" ? value : "rectangle";
   }
 
-  /** The playground keeps the logo centred; its glyphs move individually. */
-  function playgroundLayout(): SceneLayout {
-    return { ...layout, centerX: layout.width / 2, centerY: layout.height / 2 };
-  }
 
   function framePoint(event: MouseEvent): Pair {
     const rect = elements.stage.getBoundingClientRect();
@@ -408,7 +407,7 @@ export function startDemo(worker: Delaunay32Worker): void {
   function playgroundTargetAt(event: MouseEvent): PlaygroundTarget | undefined {
     if (selectedShape() !== "playground") return undefined;
     const [x, y] = framePoint(event);
-    return playgroundTarget(playgroundLayout(), playground, x, y);
+    return playgroundTarget(layout, playground, x, y);
   }
 
   function dragTargetAt(event: MouseEvent): DragTarget | undefined {
@@ -417,11 +416,7 @@ export function startDemo(worker: Delaunay32Worker): void {
     if (mode !== "playground") return undefined;
     const target = playgroundTargetAt(event);
     if (target === undefined) return { kind: "empty" };
-    if (target.kind === "ring") {
-      return { kind: "ring", index: target.index, start: { ...playground.rings[target.index]! } };
-    }
-    const offset = playground.glyphOffsets[target.index] ?? [0, 0];
-    return { kind: "glyph", index: target.index, start: [offset[0], offset[1]] };
+    return { kind: "ring", index: target.index, start: { ...playground.rings[target.index]! } };
   }
 
   function updateHoverCursor(event: PointerEvent): void {
@@ -441,7 +436,7 @@ export function startDemo(worker: Delaunay32Worker): void {
     const hints: Record<ShapeMode, string> = {
       rectangle: "single-core worker",
       logo: "drag to move the logo",
-      playground: "drag rings and letters · click to add a ring · scroll to resize · double-click to remove",
+      playground: "drag rings · click to add one · scroll to resize · double-click to remove",
     };
     const skipped = skippedPolygons > 0
       ? ` · ${skippedPolygons} invalid polygon${skippedPolygons === 1 ? "" : "s"} skipped`

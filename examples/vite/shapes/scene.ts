@@ -54,7 +54,6 @@ const GLYPHS = source.polygons.map((polygon) => ({
     hole.map((index) => centered(source.points[index] as Pair)),
   ),
 }));
-export const GLYPH_COUNT = GLYPHS.length;
 
 /** Frame dimensions that fill a canvas of the given aspect ratio. */
 export function frameLayout(aspect: number, previous?: SceneLayout): SceneLayout {
@@ -90,47 +89,12 @@ export function sampleSpacing(layout: SceneLayout, points: number): number {
   return Math.sqrt((layout.width * layout.height) / Math.max(1, points));
 }
 
-/**
- * The logo's glyphs centred on the layout centre. `offsets` moves individual
- * glyphs, in frame units, for the playground.
- */
-export function logoPolygons(
-  layout: SceneLayout,
-  offsets?: readonly Pair[],
-): ShapePolygon[] {
-  return GLYPHS.map((glyph, index) => {
-    const [ox, oy] = offsets?.[index] ?? [0, 0];
-    const dx = Math.round(layout.centerX + ox);
-    const dy = Math.round(layout.centerY + oy);
-    const move = (ring: Pair[]): Pair[] => ring.map(([x, y]) => [x + dx, y + dy]);
-    return [move(glyph.outer), ...glyph.holes.map(move)];
-  });
-}
-
-/** Index of the topmost glyph whose outline contains the point, if any. */
-export function glyphAt(
-  layout: SceneLayout,
-  offsets: readonly Pair[],
-  x: number,
-  y: number,
-): number | undefined {
-  for (let index = GLYPHS.length - 1; index >= 0; index -= 1) {
-    const [ox, oy] = offsets[index] ?? [0, 0];
-    const localX = x - layout.centerX - ox;
-    const localY = y - layout.centerY - oy;
-    if (ringContains((GLYPHS[index] as { outer: Pair[] }).outer, localX, localY)) {
-      return index;
-    }
-  }
-  return undefined;
-}
-
-/** True when the frame point lies within the logo's bounding box. */
-export function logoContains(layout: SceneLayout, x: number, y: number): boolean {
-  return (
-    Math.abs(x - layout.centerX) <= LOGO_WIDTH / 2 &&
-    Math.abs(y - layout.centerY) <= LOGO_HEIGHT / 2
-  );
+/** The logo's glyphs, translated so the logo is centred on the layout centre. */
+export function logoPolygons(layout: SceneLayout): ShapePolygon[] {
+  const dx = Math.round(layout.centerX);
+  const dy = Math.round(layout.centerY);
+  const move = (ring: Pair[]): Pair[] => ring.map(([x, y]) => [x + dx, y + dy]);
+  return GLYPHS.map((glyph) => [move(glyph.outer), ...glyph.holes.map(move)]);
 }
 
 export function frameRing(layout: SceneLayout): Pair[] {
@@ -241,19 +205,6 @@ export function densify(ring: Ring, spacing: number): Pair[] {
     }
   }
   return output;
-}
-
-/** Even-odd point-in-ring test, used only for picking shapes with the mouse. */
-export function ringContains(ring: Ring, x: number, y: number): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, yi] = ring[i] as readonly [number, number];
-    const [xj, yj] = ring[j] as readonly [number, number];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
-      inside = !inside;
-    }
-  }
-  return inside;
 }
 
 function centered([x, y]: Pair): Pair {

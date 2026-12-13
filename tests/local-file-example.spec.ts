@@ -61,7 +61,7 @@ function triangleCount(label: string | null): number {
   return Number((label ?? "0").replace(/[^\d]/g, ""));
 }
 
-test("playground merges rings and letters into two meshes", async ({ page, browserName }) => {
+test("playground merges rings into two meshes", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "The playground smoke test only needs one engine.");
 
   const errors: string[] = [];
@@ -79,8 +79,8 @@ test("playground merges rings and letters into two meshes", async ({ page, brows
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#save-svg").click();
   const svg = await readFile((await (await downloadPromise).path()) as string, "utf8");
-  // Both palettes are present: the frame mesh and the merged shapes.
-  expect(svg).toContain('fill="#ffefc4"');
-  expect(svg).toContain('fill="#ffe3c7"');
+  // White triangles with two edge colours: outside and inside the rings.
+  expect(svg).toContain('fill="#ffffff" stroke="#5a9bb3"');
+  expect(svg).toContain('fill="#ffffff" stroke="#e8644f"');
   expect(errors).toEqual([]);
 });

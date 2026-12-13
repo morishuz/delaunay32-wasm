@@ -11,5 +11,5 @@ The package has no runtime JavaScript dependencies.
 
 The demo page (`index.html` and `examples/vite`) also bundles
 [polygon-clipping](https://github.com/mfogel/polygon-clipping) 0.15.7,
-licensed under MIT, to merge the playground's rings and letters. It is a
+licensed under MIT, to merge the playground's overlapping rings. It is a
 development dependency only and is not part of the npm package.

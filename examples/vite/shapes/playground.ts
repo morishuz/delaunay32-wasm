@@ -1,4 +1,4 @@
-// The playground's shape logic: rings and letters merged into one outline with
+// The playground's shape logic: overlapping rings merged into one outline with
 // polygon-clipping. Nothing here calls Delaunay32; it only produces the two
 // regions (inside and outside the merged shape) that ../triangulate.ts fills.
 
@@ -6,11 +6,8 @@ import type { PolygonDomain } from "delaunay32";
 import polygonClipping from "polygon-clipping";
 import {
   BoundaryBuilder,
-  GLYPH_COUNT,
   SHAPE_EDGE_FACTOR,
   frameRing,
-  glyphAt,
-  logoPolygons,
   sampleSpacing,
   type Pair,
   type Scene,
@@ -32,13 +29,12 @@ export interface RingShape {
 
 export interface PlaygroundState {
   rings: RingShape[];
-  /** Per-glyph offsets from the centred logo, as fractions of frame width. */
-  glyphOffsets: Pair[];
 }
 
-export type PlaygroundTarget =
-  | { kind: "ring"; index: number }
-  | { kind: "glyph"; index: number };
+export interface PlaygroundTarget {
+  kind: "ring";
+  index: number;
+}
 
 export interface PlaygroundScenes {
   /** The merged shapes, meshed in the second palette. */
@@ -57,14 +53,15 @@ export const MAX_RING_RADIUS = 0.3;
 export function initialPlayground(): PlaygroundState {
   return {
     rings: [
-      { x: 0.16, y: 0.28, radius: 0.09, thickness: 0.42 },
-      { x: 0.31, y: 0.66, radius: 0.065, thickness: 0.5 },
-      { x: 0.52, y: 0.72, radius: 0.105, thickness: 0.36 },
-      { x: 0.69, y: 0.27, radius: 0.08, thickness: 0.48 },
-      { x: 0.86, y: 0.62, radius: 0.095, thickness: 0.4 },
-      { x: 0.44, y: 0.33, radius: 0.05, thickness: 0.55 },
+      { x: 0.14, y: 0.3, radius: 0.1, thickness: 0.4 },
+      { x: 0.27, y: 0.62, radius: 0.075, thickness: 0.45 },
+      { x: 0.37, y: 0.34, radius: 0.06, thickness: 0.5 },
+      { x: 0.5, y: 0.55, radius: 0.13, thickness: 0.32 },
+      { x: 0.62, y: 0.25, radius: 0.07, thickness: 0.48 },
+      { x: 0.7, y: 0.7, radius: 0.085, thickness: 0.42 },
+      { x: 0.84, y: 0.42, radius: 0.11, thickness: 0.36 },
+      { x: 0.92, y: 0.8, radius: 0.05, thickness: 0.55 },
     ],
-    glyphOffsets: Array.from({ length: GLYPH_COUNT }, () => [0, 0] as Pair),
   };
 }
 
@@ -80,12 +77,11 @@ export function playgroundTarget(
     const distance = Math.hypot(x - ring.x * layout.width, y - ring.y * layout.height);
     if (distance <= ring.radius * layout.width) return { kind: "ring", index };
   }
-  const glyph = glyphAt(layout, glyphOffsetsInUnits(layout, state), x, y);
-  return glyph === undefined ? undefined : { kind: "glyph", index: glyph };
+  return undefined;
 }
 
 /**
- * Merges the glyphs and rings into one shape, clips it to the frame, and
+ * Merges the rings into one shape, clips it to the frame, and
  * builds the two triangulation inputs: the shape itself and the frame with
  * the shape cut out. Delaunay32 rejects overlapping polygons, so the union is
  * done here first; the outside is derived from the clipped union so both
@@ -97,15 +93,13 @@ export function buildPlaygroundScenes(
   interiorPoints: number,
 ): PlaygroundScenes {
   const start = performance.now();
-  const shapes: ShapePolygon[] = [
-    ...logoPolygons(layout, glyphOffsetsInUnits(layout, state)),
-    ...state.rings.map((ring) => ringPolygon(layout, ring)),
-  ];
+  const shapes = state.rings.map((ring) => ringPolygon(layout, ring));
   const frame: ShapePolygon = [frameRing(layout)];
   const [first, ...rest] = shapes;
-  const merged = polygonClipping.union(first as ShapePolygon, ...rest);
-  const inside = polygonClipping.intersection(merged, frame);
-  const outside = polygonClipping.difference(frame, inside);
+  const inside = first === undefined
+    ? []
+    : polygonClipping.intersection(polygonClipping.union(first, ...rest), frame);
+  const outside = inside.length === 0 ? [frame] : polygonClipping.difference(frame, inside);
   const mergeMilliseconds = performance.now() - start;
 
   const frameArea = layout.width * layout.height;
@@ -160,10 +154,6 @@ function ringPolygon(layout: SceneLayout, ring: RingShape): ShapePolygon {
       return [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
     });
   return [circle(outer, false), circle(inner, true)];
-}
-
-function glyphOffsetsInUnits(layout: SceneLayout, state: PlaygroundState): Pair[] {
-  return state.glyphOffsets.map(([x, y]) => [x * layout.width, y * layout.width]);
 }
 
 /** Drops the closing duplicate, rounds to the integer grid, and orients. */

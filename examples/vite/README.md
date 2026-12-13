@@ -35,8 +35,8 @@ Plain geometry, with no Delaunay32 calls. Each function returns a `Region`
 - [`shapes/scene.ts`](shapes/scene.ts): the plain rectangle and the frame with
   the logo cut out as holes. Long edges are subdivided to match the sample
   spacing.
-- [`shapes/playground.ts`](shapes/playground.ts): merges the playground's rings
-  and letters with [polygon-clipping](https://github.com/mfogel/polygon-clipping).
+- [`shapes/playground.ts`](shapes/playground.ts): merges the playground's
+  overlapping rings with [polygon-clipping](https://github.com/mfogel/polygon-clipping).
   Delaunay32 does not accept overlapping polygons, so overlaps are joined here
   first, giving one region for the merged shape and one for the rest of the
   frame.

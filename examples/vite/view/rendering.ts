@@ -8,10 +8,18 @@ export const DEMO_STYLE = {
   svgLineWidth: 0.12,
 } as const;
 
-/** Warm counterpart used for the merged shapes in the playground. */
-export const INSIDE_STYLE = {
-  trianglePalette: ["#ffe3c7", "#ffb38c", "#f27b6a", "#b4566e", "#5d3a5e"],
-  triangleEdge: "#6a3546",
+/**
+ * The playground draws outlines only: white triangles with coloured edges,
+ * cool outside the rings and warm inside.
+ */
+export const PLAYGROUND_OUTSIDE_STYLE = {
+  trianglePalette: ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"],
+  triangleEdge: "#5a9bb3",
+} as const;
+
+export const PLAYGROUND_INSIDE_STYLE = {
+  trianglePalette: ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"],
+  triangleEdge: "#e8644f",
 } as const;
 
 export interface MeshPalette {

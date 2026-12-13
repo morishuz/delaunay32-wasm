@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Redesign the demo: the mesh now fills the whole window with the Delaunay32 logo cut out as holes, and the letter counters meshed as separate island polygons. Drag anywhere to move the logo; every move re-samples and re-triangulates. A stats card shows the triangle count, triangulation time, round-trip time, and throughput. Boundary edges are subdivided to match the sample spacing, and Save SVG exports the full view.
+- Redesign the demo: the mesh now fills the whole window. The default shape is a plain rectangle, which shows triangulation speed on its own (about 65 ms round trip for 100,000 points). The Logo cut-out shape removes the Delaunay32 logo as holes, with the letter counters meshed as separate island polygons; drag anywhere to move the logo, and every move re-samples and re-triangulates. A stats card shows the triangle count, triangulation time, round-trip time, and throughput. Boundary edges are subdivided to match the sample spacing, and Save SVG exports the full view.
 
 ## 0.3.0 - 2026-12-13
 

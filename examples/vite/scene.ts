@@ -9,7 +9,7 @@ interface RawLogoGeometry {
 
 type Ring = ReadonlyArray<readonly [number, number]>;
 
-/** One triangulation request: a full-viewport frame with the logo cut out. */
+/** One triangulation request: a full-viewport frame, optionally with the logo cut out. */
 export interface Scene {
   boundaryPoints: Float64Array;
   boundaryPointCount: number;
@@ -84,7 +84,11 @@ export function clampLayout(layout: SceneLayout): SceneLayout {
  * are subdivided to roughly the sample spacing so the mesh stays even right up
  * to the frame and the letter outlines.
  */
-export function buildScene(layout: SceneLayout, interiorPoints: number): Scene {
+export function buildScene(
+  layout: SceneLayout,
+  interiorPoints: number,
+  withLogo = true,
+): Scene {
   const spacing = Math.sqrt((layout.width * layout.height) / Math.max(1, interiorPoints));
   const offsetX = Math.round(layout.centerX);
   const offsetY = Math.round(layout.centerY);
@@ -114,6 +118,23 @@ export function buildScene(layout: SceneLayout, interiorPoints: number): Scene {
 
   const w = layout.width;
   const h = layout.height;
+  const bounds = { minX: 0, minY: 0, maxX: w, maxY: h };
+  if (!withLogo) {
+    // Only the corners form the ring, which keeps the sampler's inside test
+    // to four edges. Extra points along the sides are not part of any ring;
+    // they split the frame edges so the border triangles stay well shaped.
+    const corners = addRing([[0, 0], [w, 0], [w, h], [0, h]], Number.POSITIVE_INFINITY);
+    for (const [x, y] of densify([[0, 0], [w, 0], [w, h], [0, h]], spacing)) {
+      if (!indexOf.has(`${x},${y}`)) coordinates.push(x, y);
+    }
+    return {
+      boundaryPoints: new Float64Array(coordinates),
+      boundaryPointCount: coordinates.length / 2,
+      polygons: [{ outerRing: corners }],
+      logoRings: [],
+      bounds,
+    };
+  }
   const frame = addRing([[0, 0], [w, 0], [w, h], [0, h]], spacing * FRAME_EDGE_FACTOR);
 
   const logoRings: Uint32Array[] = [];

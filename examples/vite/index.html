@@ -15,7 +15,7 @@
       <section
         id="stage"
         class="stage"
-        aria-label="Triangulated frame with the Delaunay32 logo cut out. Drag to move the logo."
+        aria-label="Triangulated region. With the logo cut-out shape, drag to move the logo."
       >
         <canvas id="mesh"></canvas>
         <canvas id="outline" aria-hidden="true"></canvas>
@@ -45,7 +45,7 @@
             <span>throughput</span>
           </div>
         </div>
-        <p class="hint">Drag anywhere to move the logo · single-core worker</p>
+        <p id="hint" class="hint">Plain rectangle · single-core worker</p>
       </aside>
 
       <section class="controls card" aria-label="Demo controls">
@@ -69,6 +69,18 @@
         </div>
 
         <div class="option-columns">
+          <fieldset>
+            <legend>Shape</legend>
+            <div class="choice-group">
+              <label>
+                <input type="radio" name="shape" value="rectangle" checked />Rectangle
+              </label>
+              <label>
+                <input type="radio" name="shape" value="logo" />Logo cut-out
+              </label>
+            </div>
+          </fieldset>
+
           <fieldset>
             <legend>Distribution</legend>
             <div class="choice-group">

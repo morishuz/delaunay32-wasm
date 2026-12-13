@@ -31,6 +31,8 @@ interface DemoElements {
   pointInput: HTMLInputElement;
   pointCountOutput: HTMLOutputElement;
   samplingInputs: HTMLInputElement[];
+  shapeInputs: HTMLInputElement[];
+  hintOutput: HTMLElement;
   displayInputs: DisplayInputs;
   resampleButton: HTMLButtonElement;
   saveButton: HTMLButtonElement;
@@ -66,6 +68,13 @@ export function startDemo(worker: Delaunay32Worker): void {
   for (const input of elements.samplingInputs) {
     input.addEventListener("change", requestTriangulation);
   }
+  for (const input of elements.shapeInputs) {
+    input.addEventListener("change", () => {
+      updateShapeUi();
+      requestTriangulation();
+    });
+  }
+  updateShapeUi();
   for (const input of Object.values(elements.displayInputs)) {
     input.addEventListener("change", redraw);
   }
@@ -78,7 +87,7 @@ export function startDemo(worker: Delaunay32Worker): void {
   // Dragging moves the logo holes through the frame; every move is a fresh
   // sample-and-triangulate call, coalesced to at most one per animation frame.
   elements.stage.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !logoSelected()) return;
     drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, layout };
     elements.stage.setPointerCapture(event.pointerId);
     elements.stage.classList.add("dragging");
@@ -155,7 +164,7 @@ export function startDemo(worker: Delaunay32Worker): void {
     try {
       const pointCount = Number(elements.pointInput.value);
       const start = performance.now();
-      const scene = buildScene(layout, pointCount);
+      const scene = buildScene(layout, pointCount, logoSelected());
       const result = await worker.sampleAndTriangulate({
         boundaryPoints: scene.boundaryPoints,
         polygons: scene.polygons,
@@ -215,6 +224,21 @@ export function startDemo(worker: Delaunay32Worker): void {
     );
   }
 
+  function logoSelected(): boolean {
+    return elements.shapeInputs.some((input) => input.checked && input.value === "logo");
+  }
+
+  // The plain rectangle has four boundary edges, so the timings show the
+  // triangulator itself. The logo adds about 1,100 edges that every sampled
+  // candidate is tested against, and makes the stage draggable.
+  function updateShapeUi(): void {
+    const logo = logoSelected();
+    elements.stage.classList.toggle("draggable", logo);
+    elements.hintOutput.textContent = logo
+      ? "Drag anywhere to move the logo · single-core worker"
+      : "Plain rectangle · single-core worker";
+  }
+
   function setBusy(busy: boolean): void {
     elements.resampleButton.disabled = busy && drag === undefined;
     elements.saveButton.disabled = busy || latest === undefined;
@@ -235,6 +259,10 @@ function findDemoElements(): DemoElements {
     samplingInputs: Array.from(
       document.querySelectorAll<HTMLInputElement>('input[name="sampling"]'),
     ),
+    shapeInputs: Array.from(
+      document.querySelectorAll<HTMLInputElement>('input[name="shape"]'),
+    ),
+    hintOutput: element("hint"),
     displayInputs: {
       fill: element("fill"),
       triangleEdges: element("triangle-edges"),

@@ -30,11 +30,10 @@ input { font: inherit; }
 .stage {
   position: absolute;
   inset: 0;
-  cursor: grab;
-  touch-action: none;
 }
 
-.stage.dragging { cursor: grabbing; }
+.stage.draggable { cursor: grab; touch-action: none; }
+.stage.draggable.dragging { cursor: grabbing; }
 
 .stage canvas {
   position: absolute;
@@ -129,7 +128,7 @@ input { font: inherit; }
 .controls {
   bottom: 16px;
   left: 16px;
-  width: min(340px, calc(100% - 32px));
+  width: min(420px, calc(100% - 32px));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -139,7 +138,8 @@ input { font: inherit; }
 
 .option-columns {
   display: flex;
-  gap: 36px;
+  flex-wrap: wrap;
+  gap: 16px 28px;
 }
 
 .point-control { width: 100%; }

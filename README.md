@@ -288,7 +288,7 @@ from a CDN, copy or proxy the worker entry through the application origin.
 
 ## Browser and memory support
 
-Version 0.1 targets current Chrome, Firefox, and Safari with ES modules,
+This package targets current Chrome, Firefox, and Safari with ES modules,
 WebAssembly, and module workers. Node.js is not an official runtime target.
 
 The module uses growable WASM32 memory with a 2 GiB maximum. Input, topology,

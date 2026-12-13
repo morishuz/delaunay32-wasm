@@ -39,7 +39,10 @@ interface DemoElements {
   faceOutput: HTMLElement;
   durationOutput: HTMLElement;
   coreOutput: HTMLElement;
+  samplingOutput: HTMLElement;
+  otherOutput: HTMLElement;
   rateOutput: HTMLElement;
+  bars: { triangulation: HTMLElement; sampling: HTMLElement; other: HTMLElement };
 }
 
 interface Snapshot {
@@ -186,18 +189,31 @@ export function startDemo(worker: Delaunay32Worker): void {
 
       latest = { scene, result };
       redraw();
-      const triangleCount = result.triangles.length / 3;
-      const coreMilliseconds = result.pipelineReport.triangulationMilliseconds;
-      elements.faceOutput.textContent = formatInteger(triangleCount);
-      elements.durationOutput.textContent = formatDuration(elapsed);
-      elements.coreOutput.textContent = formatDuration(coreMilliseconds);
-      elements.rateOutput.textContent = formatRate(
-        result.points.length / 2,
-        coreMilliseconds,
-      );
+      showTimings(result, elapsed);
     } catch (error) {
       console.error(error);
     }
+  }
+
+  // The worker reports how long sampling and triangulation took inside
+  // WebAssembly; everything else (building the boundary, rounding points to
+  // the integer grid, and copying data to the worker and back) is the rest of
+  // the measured round trip.
+  function showTimings(result: SampledTriangulationResult, total: number): void {
+    const report = result.pipelineReport;
+    const triangulation = report.triangulationMilliseconds;
+    const sampling = report.samplingMilliseconds;
+    const other = Math.max(0, total - triangulation - sampling);
+    elements.faceOutput.textContent = formatInteger(result.triangles.length / 3);
+    elements.coreOutput.textContent = formatDuration(triangulation);
+    elements.samplingOutput.textContent = formatDuration(sampling);
+    elements.otherOutput.textContent = formatDuration(other);
+    elements.durationOutput.textContent = formatDuration(total);
+    elements.rateOutput.textContent = formatRate(result.points.length / 2, triangulation);
+    const sum = Math.max(1e-9, triangulation + sampling + other);
+    elements.bars.triangulation.style.width = `${(triangulation / sum) * 100}%`;
+    elements.bars.sampling.style.width = `${(sampling / sum) * 100}%`;
+    elements.bars.other.style.width = `${(other / sum) * 100}%`;
   }
 
   function redraw(): void {
@@ -235,8 +251,8 @@ export function startDemo(worker: Delaunay32Worker): void {
     const logo = logoSelected();
     elements.stage.classList.toggle("draggable", logo);
     elements.hintOutput.textContent = logo
-      ? "Drag anywhere to move the logo · single-core worker"
-      : "Plain rectangle · single-core worker";
+      ? "drag to move the logo"
+      : "single-core worker";
   }
 
   function setBusy(busy: boolean): void {
@@ -275,7 +291,14 @@ function findDemoElements(): DemoElements {
     faceOutput: element("faces"),
     durationOutput: element("duration"),
     coreOutput: element("core"),
+    samplingOutput: element("sampling"),
+    otherOutput: element("other"),
     rateOutput: element("rate"),
+    bars: {
+      triangulation: element("bar-triangulation"),
+      sampling: element("bar-sampling"),
+      other: element("bar-other"),
+    },
   };
 }
 
@@ -328,8 +351,8 @@ function formatInteger(value: number): string {
 function formatRate(points: number, milliseconds: number): string {
   if (milliseconds <= 0) return "—";
   const perSecond = (points / milliseconds) * 1_000;
-  if (perSecond >= 1e6) return `${(perSecond / 1e6).toFixed(1)}M pts/s`;
-  return `${Math.round(perSecond / 1e3)}k pts/s`;
+  if (perSecond >= 1e6) return `${(perSecond / 1e6).toFixed(1)}M points/s`;
+  return `${Math.round(perSecond / 1e3)}k points/s`;
 }
 
 function formatDuration(milliseconds: number): string {

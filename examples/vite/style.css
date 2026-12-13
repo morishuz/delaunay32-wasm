@@ -88,23 +88,12 @@ input { font: inherit; }
   font-variant-numeric: tabular-nums;
 }
 
-.stat {
+.stats { width: min(300px, calc(100% - 32px)); }
+
+.stat-primary {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.stat output {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.stat span {
-  color: var(--muted);
-  font-size: 8px;
-  font-weight: 750;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .stat-primary output {
@@ -114,10 +103,79 @@ input { font: inherit; }
   line-height: 1;
 }
 
-.stat-row {
-  display: flex;
-  gap: 18px;
+.stat-primary span,
+.breakdown dt {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
+
+.part-triangulation { background: #58d5d5; }
+.part-sampling { background: #4d466e; }
+.part-other { background: #c9cdc7; }
+
+.time-bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #dfe2dc;
+}
+
+.time-bar span {
+  width: 0;
+  transition: width .2s ease;
+}
+
+.breakdown {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.breakdown > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+}
+
+.breakdown dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.breakdown dt i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.breakdown dd {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.breakdown .note {
+  grid-column: 1 / -1;
+  margin: 0 0 0 14px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.breakdown-total {
+  padding-top: 6px;
+  border-top: 1px solid #d3d7d0;
+}
+
+.breakdown-total dt { padding-left: 14px; }
 
 .hint {
   margin: 0;
@@ -281,6 +339,7 @@ button:disabled { opacity: .45; cursor: wait; }
   .topbar span { display: none; }
   .stats { top: auto; right: 12px; bottom: auto; top: 12px; padding: 10px 12px; }
   .stat-primary output { font-size: 20px; }
+  .breakdown .note { display: none; }
   .topbar { top: 12px; left: 12px; }
   .controls { left: 12px; bottom: 12px; width: calc(100% - 24px); }
   .hint { display: none; }
